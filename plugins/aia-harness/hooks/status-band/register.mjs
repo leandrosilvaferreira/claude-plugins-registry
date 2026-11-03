@@ -446,26 +446,37 @@ export const register = (on) => {
         if (s.branch)
           info.push(Text({ dimColor: true, wrap: "truncate-middle", children: `⎇ ${s.branch}` }));
         if (s.pr) info.push(Box({ key: "info-pr", children: [prItem()] }));
-        mine = Box({
-          key: "band-wrap",
+        const rowProps = {
           flexDirection: "row",
           flexWrap: "wrap",
           columnGap: 1,
           rowGap: 0,
           alignItems: "center",
-          children: [
-            closeButton(),
-            ...buttons.map((id) =>
-              Button({
-                key: `btn-${id}`,
-                plain: true,
-                label: buttonLabel(id, id === armed, s.pr?.number),
-                onPress: () => press(id),
-              }),
-            ),
-            ...info,
-          ],
-        });
+        };
+        const btns = buttons.map((id) =>
+          Button({
+            key: `btn-${id}`,
+            plain: true,
+            label: buttonLabel(id, id === armed, s.pr?.number),
+            onPress: () => press(id),
+          }),
+        );
+        // The line breaks after the last button: info starts a row of its own. Without buttons or info there is one row.
+        if (btns.length && info.length)
+          mine = Box({
+            key: "band-wrap",
+            flexDirection: "column",
+            children: [
+              Box({ key: "band-buttons", ...rowProps, children: [closeButton(), ...btns] }),
+              Box({ key: "band-info", ...rowProps, children: info }),
+            ],
+          });
+        else
+          mine = Box({
+            key: "band-wrap",
+            ...rowProps,
+            children: [closeButton(), ...btns, ...info],
+          });
       }
       const rows = model.buttonRows.map((row, r) =>
         Box({

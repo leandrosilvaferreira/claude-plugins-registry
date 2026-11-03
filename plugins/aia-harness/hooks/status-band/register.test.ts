@@ -521,21 +521,69 @@ const realWorld = (on: any, ...surfaces: string[]) => {
   return w
 }
 
-test('on vscode and desktop the band is one wrapping row with the close button first', async ($, on) => {
+test('on vscode and desktop the band wraps natively with the close button first', async ($, on) => {
   realWorld(on, 'vscode', 'desktop')
   await start($, REAL_WT)
   for (const surface of ['vscode', 'desktop']) {
     const ui = await mountOn($, surface)
-    const wrap = await ui.find({ key: 'band-wrap' })
-    expect(wrap.props.flexDirection).toBe('row')
-    expect(wrap.props.flexWrap).toBe('wrap')
-    const keys = wrap.children.map((c: any) => c.props.key ?? c.children[0])
-    expect(keys).toEqual(['close', 'btn-issue-work-loop', 'btn-commit-pr', 'btn-merge-pr', 'btn-remove-worktree', `\u{1F333} ${REAL_NAME}`, `⎇ ${REAL_NAME}`, 'info-pr'])
-    expect(await ui.find({ type: 'Text', text: new RegExp(REAL_NAME) })).toBeDefined()
+    const btns = await ui.find({ key: 'band-buttons' })
+    const info = await ui.find({ key: 'band-info' })
+    for (const row of [btns, info]) {
+      expect(row.props.flexDirection).toBe('row')
+      expect(row.props.flexWrap).toBe('wrap')
+    }
+    const keys = (row: any) => row.children.map((c: any) => c.props.key ?? c.children[0])
+    expect(keys(btns)).toEqual(['close', 'btn-issue-work-loop', 'btn-commit-pr', 'btn-merge-pr', 'btn-remove-worktree'])
+    expect(keys(info)).toEqual([`\u{1F333} ${REAL_NAME}`, `⎇ ${REAL_NAME}`, 'info-pr'])
     expect((await ui.find({ type: 'Link' })).props.href).toBe('https://github.com/o/r/pull/217')
     expect(await ui.find({ key: 'btn-row-0' })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+const LONG_WT = 'feat-partner-api-list-accounts'
+const LONG_BRANCH = 'feat/215-feature-partner-api-get-accounts-e-open'
+const LONG_PM = ['issue-work-in-loop.md', 'commit-push-pr.md', 'worktree-remove.md']
+const longWorld = (on: any, extra: object = {}) =>
+  world(on, { cwd: `/repo/shop/.claude/worktrees/${LONG_WT}`, branch: LONG_BRANCH, pm: LONG_PM, pr: false, surfaces: ['vscode', 'desktop'], ...extra })
+
+test('on vscode the buttons row ends before the info row', async ($, on) => {
+  longWorld(on)
+  await start($, `/repo/shop/.claude/worktrees/${LONG_WT}`)
+  for (const surface of ['vscode', 'desktop']) {
+    const ui = await mountOn($, surface)
+    const root = await ui.find({ key: 'band-wrap' })
+    expect(root.props.flexDirection).toBe('column')
+    expect(root.children).toHaveLength(2)
+    const [btns, info] = root.children
+    expect(btns.props.key).toBe('band-buttons')
+    expect(btns.children.map((c: any) => c.props.key)).toEqual(['close', 'btn-issue-work-loop', 'btn-commit-pr', 'btn-remove-worktree'])
+    expect(info.props.key).toBe('band-info')
+    expect(info.children.map((c: any) => c.children[0])).toEqual([`\u{1F333} ${LONG_WT}`, `⎇ ${LONG_BRANCH}`])
+    await ui.unmount()
+  }
+})
+
+test('on vscode without buttons the close button leads the info row', async ($, on) => {
+  longWorld(on, { pm: [] })
+  await start($, `/repo/shop/.claude/worktrees/${LONG_WT}`)
+  const ui = await mountOn($, 'vscode')
+  const row = await ui.find({ key: 'band-wrap' })
+  expect(row.props.flexWrap).toBe('wrap')
+  expect(row.children.map((c: any) => c.props.key ?? c.children[0])).toEqual(['close', `\u{1F333} ${LONG_WT}`, `⎇ ${LONG_BRANCH}`])
+  expect(await ui.find({ key: 'band-buttons' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('on vscode without info only the buttons row is drawn', async ($, on) => {
+  longWorld(on, { cwd: ROOT, branch: '' })
+  await start($, ROOT)
+  const ui = await mountOn($, 'vscode')
+  const row = await ui.find({ key: 'band-wrap' })
+  expect(row.props.flexWrap).toBe('wrap')
+  expect(row.children.map((c: any) => c.props.key)).toEqual(['close', 'btn-issue-work-loop', 'btn-commit-pr'])
+  expect(await ui.find({ key: 'band-info' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test('on the terminal the band keeps the cell-packed rows', async ($, on) => {
