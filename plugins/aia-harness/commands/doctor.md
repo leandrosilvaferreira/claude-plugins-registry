@@ -198,8 +198,8 @@ declined.
 install nothing, so an entry whose script is not on disk fails with `MODULE_NOT_FOUND` on every
 prompt or tool call. For each hook entry about to be wired — the fix's own, or an extra the user
 accepted — the plan artifact whose `relPath` is its script (`.claude/hooks/<script>`) carries
-`exists`. Where it is `false`, add that artifact's `id` (`hook:<script>`; `graphify-orient-hook`
-for `graphify-orient.mjs`) to the same `--only`, plus the id of every sibling script it imports
+`exists`. Where it is `false`, add that artifact's `id` (`hook:<script>`; `graphify-hook:<script>`
+for the `graphify-*.mjs` scripts) to the same `--only`, plus the id of every sibling script it imports
 (`./x.mjs`) or spawns (`worktree-create.mjs` → `worktree-seed.mjs`) — `copyFrom` is its source —
 that is also `exists: false`, such as `hook:hook-io.mjs`, and say in the
 `AskUserQuestion` that accepting installs the script too. On the `Edit` path, install those ids
@@ -431,29 +431,60 @@ point them at `/aia-harness:patch` — it runs this same merge-and-adjudicate fl
      (The root `## obsidian-vault` CLAUDE.md section itself is audited by *Root
      CLAUDE.md section completeness* above — this checks the rest of the pillar.)
 
-- **Graphify git hooks:** If the plan includes `graphify-git-hook:` artifacts (check plan JSON for IDs starting with `graphify-git-hook:`), verify that the graphify git hooks are installed in the target project:
-  - `.git/hooks/post-commit` contains marker `# graphify-hook-start`
-  - `.git/hooks/post-checkout` contains marker `# graphify-checkout-hook-start`
+- **Graphify health (engine check):** If graphify is in the plan (a `tool-skill:graphify` or
+     `graphify-hook:` ID is present), run the deterministic check and relay its findings:
 
-     If either is missing: report as missing and offer to install:
+     ```bash
+     node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" graphify-check "${1:-$CLAUDE_PROJECT_DIR}" --json
+     ```
+
+     It is advisory and always exits 0. Each `findings[]` entry carries `id`, `severity`,
+     `message` and a `fix`. It checks every graphify wiring point, so it covers the
+     marker checks of the next step. Findings:
+
+  - Binary and skill: `binary-missing`, `binary-outdated`, `skill-version-drift`.
+  - Hook wiring in the project settings: `session-ctx-not-wired` (no
+    `graphify-session-ctx.mjs` under SessionStart and SubagentStart),
+    `orient-legacy-matcher` (the orient group lacks `Grep`), `duplicate-orient-group`.
+  - Hook scripts in `.claude/hooks`: `rebuild-script-missing`, `hook-scripts-missing`.
+  - Git hooks: `rebuild-not-wired` (the rebuild call is missing where git runs hooks),
+    `stale-git-hooks`, `old-hook-block-cleanup` (only an old block to remove, info).
+  - Leftovers of graphify's own installer: `upstream-hook-guard`, `user-claude-md-block`,
+    `context-mode-skill-injection`.
+  - Advisory: `context-mode-nudge-threshold` and `low-graphify-usage` (info only).
+
+     Never fix a leftover by running `graphify install` or `graphify hook install`.
+
+     For `session-ctx-not-wired`, `orient-legacy-matcher`, `duplicate-orient-group`,
+     `rebuild-script-missing` or `hook-scripts-missing`, offer to apply the `settings` and
+     `tools` categories through the usual merge flow (the **`settings` pre-flight**, step 3a,
+     then **`patch.md` section 7** for conflicts):
 
      ```bash
      node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" apply "${1:-$CLAUDE_PROJECT_DIR}" \
-       --yes --only=graphify-git-hook:post-commit,graphify-git-hook:post-checkout --json
+       --yes --merge --only=settings,<tool artifact ids> --large-files=<mode> --json
      ```
 
-     A hook file that is genuinely absent is created. One that already exists with different
-     content — another tool's `post-commit`, say — is **not** overwritten: it comes back in
-     `conflicts[]` with its own `pendingPath`, so adjudicate that entry with **`patch.md`
-     section 7**, exactly as step 3a does. The two hooks do different work, so the merged
-     proposal that keeps both is usually the right answer there; it is still the user's call.
+     The merge never doubles a group: the old orient matcher is replaced by the current one.
+     For `rebuild-not-wired`, `stale-git-hooks` or `old-hook-block-cleanup`, offer:
 
-     Note: git hooks are local (not tracked in git) — each developer must install them.
+     ```bash
+     node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" apply "${1:-$CLAUDE_PROJECT_DIR}" \
+       --yes --only=graphify-git-hooks --json
+     ```
+
+     This edits the project's git-hook manager config (lefthook, Husky, pre-commit, ...) or
+     the real git hooks dir; list every file it changed. For `skill-version-drift`, re-apply
+     `tool-skill:graphify` (merge, adjudicate conflicts with **`patch.md` section 7**). For
+     `context-mode-nudge-threshold`, show the advice only: the value belongs in
+     `.claude/settings.local.json`, never in the committed `settings.json`. The user-owned
+     leftovers (`~/.claude/CLAUDE.md`, user settings) are reported, never edited without
+     explicit consent.
      If graphify is not in the plan, skip this check silently.
 
 - **Graphify orientation hook (settings.json):** If the plan includes the
-     `settings` artifact AND graphify is in the plan (a `tool-skill:graphify`,
-     `graphify-orient-hook`, or `graphify-git-hook:` ID is present), verify the target
+     `settings` artifact AND graphify is in the plan (a `tool-skill:graphify`
+     or `graphify-hook:` ID is present), verify the target
      `.claude/settings.json` already wires the PreToolUse orientation hook — grep its
      `hooks.PreToolUse` for the marker string `graphify-orient.mjs`. A project init'd
      before this hook existed will have a `settings.json` (so whole-file drift never flags
@@ -466,7 +497,7 @@ point them at `/aia-harness:patch` — it runs this same merge-and-adjudicate fl
        --yes --only=settings --large-files=<mode>
      ```
 
-     The pre-flight's script ids join this `--only` — above all `graphify-orient-hook`: a project
+     The pre-flight's script ids join this `--only` — above all `graphify-hook:graphify-orient.mjs` and `graphify-hook:graphify-session-ctx.mjs` (with their siblings `graphify-spawn.mjs`, `graphify-build-runner.mjs`, `graphify-rebuild.mjs`): a project
      old enough to lack the wiring usually lacks `graphify-orient.mjs` too, and the merge alone
      would wire it to a missing file.
 

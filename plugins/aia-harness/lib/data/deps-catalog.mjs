@@ -47,7 +47,7 @@ export const STACK_DEPS = {
 export const TOOL_DEPS = {
   rtk: [{ name: "rtk", level: "required" }],
   // uv installs and runs the graphify binary (with its own managed python). The
-  // PreToolUse orientation hook is plain Node (already a required engine dep), so
+  // graphify hooks (orient, session-ctx, rebuild) are plain Node (already a required engine dep), so
   // graphify needs no python3 on PATH.
   graphify: [{ name: "uv", level: "required" }],
   ponytail: [],
@@ -126,9 +126,9 @@ export const INSTALL_HINTS = {
     linux: "https://dotnet.microsoft.com/download",
   },
   graphify: {
-    win32: "uv tool install graphifyy  OU  pip install graphifyy",
-    darwin: "uv tool install graphifyy  OU  pip install graphifyy",
-    linux: "uv tool install graphifyy  OU  pip install graphifyy",
+    win32: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
+    darwin: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
+    linux: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
   },
   gh: {
     win32: "winget install --id GitHub.cli",

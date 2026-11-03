@@ -36,6 +36,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const [, , rootDirArg, worktreeDirArg, statePathArg] = process.argv;
@@ -441,10 +442,24 @@ guardBlock(".docker", () => {
 // baggage the way an undereferenced node_modules/.bin symlink would — but
 // per-file mtimes in manifest.json were recorded against root's files, while
 // `git worktree add`/this copy stamp fresh mtimes on the worktree's own
-// files, so every file looks "changed" by mtime alone. `graphify update .`
+// files, so every file looks "changed" by mtime alone. `graphify extract . --code-only --allow-dedup-shrink`
 // reconciles this via each file's stored content hash (unaffected by mtime)
 // and self-heals — backgrounded so this hook doesn't block the session on a
 // full graph pass. Skipped entirely when root has no graphify-out yet.
+// Inlined (not imported) from graphify-spawn.mjs: this hook ships without the tools dir.
+function graphifyEnv() {
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, PYTHONHASHSEED: "0" };
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const dirs = [path.join(os.homedir(), ".local", "bin")];
+  if (process.platform === "win32") {
+    if (env.APPDATA) dirs.push(path.join(env.APPDATA, "uv", "bin"));
+    if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, "uv", "bin"));
+  }
+  env[key] = [...dirs, env[key] ?? ""].join(path.delimiter);
+  return env;
+}
+
 guardBlock("graphify-out", () => {
   const rootGraphifyOut = path.join(cwd, "graphify-out");
   const wtGraphifyOut = path.join(dir, "graphify-out");
@@ -455,16 +470,17 @@ guardBlock("graphify-out", () => {
       // yarn/bun install fallback above — graphify's binary resolution on
       // Windows is not guaranteed shim-free, and shell:true costs nothing when
       // it isn't needed.
-      const child = spawn("graphify", ["update", "."], {
+      const child = spawn("graphify", ["extract", ".", "--code-only", "--allow-dedup-shrink"], {
         cwd: dir,
         stdio: "ignore",
         detached: true,
         windowsHide: true,
         shell: process.platform === "win32",
+        env: graphifyEnv(),
       });
       child.on("error", (err) => {
         process.stderr.write(
-          `worktree-seed: WARNING — background graphify update failed to start: ${err.message}\n`,
+          `worktree-seed: WARNING — background graphify extract failed to start: ${err.message}\n`,
         );
       });
       child.unref();

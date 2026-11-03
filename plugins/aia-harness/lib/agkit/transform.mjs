@@ -67,7 +67,7 @@ export function withAgentAvailabilityNote(body) {
  * CLI to build a local code map. This harness vendors graphify instead and
  * never installs code-review-graph, so shipping this block verbatim would
  * instruct an agent to install a tool the harness deliberately excludes.
- * Swapped for the equivalent graphify instructions.
+ * Swapped for one graphify query line (no install, build or update commands).
  *
  * Implemented as literal string swaps (not a regex) because the two
  * upstream blocks have genuinely different prose (different header text,
@@ -83,13 +83,7 @@ const CODE_REVIEW_GRAPH_SETUP_SWAPS = [
       "    - **Step 2:** If installed but the index is missing, ask the user before running `code-review-graph build` (it scans the whole project).",
       '    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `pip install code-review-graph` to build a local map and cut token usage for this project?"',
     ].join("\n"),
-    to: [
-      "2. **Graph integration check (opt-in):** If `graphify-out/` directory is missing:",
-      "    - **Step 1:** Check availability: `which graphify` (Mac/Linux) or `where graphify` (Win).",
-      "    - **Step 2:** If installed but graph is missing, ask the user before running `graphify .` (scans the whole project).",
-      '    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `uv tool install graphifyy && graphify install --project && graphify .` to build a local code graph and cut token usage?"',
-      "    - **Step 4:** When graph is available, prefer `graphify query` to retrieve targeted context before reading files.",
-    ].join("\n"),
+    to: "2. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.",
   },
   {
     from: [
@@ -98,13 +92,7 @@ const CODE_REVIEW_GRAPH_SETUP_SWAPS = [
       "    - **Step 2:** If the exit code is 0 (INSTALLED): ask the user before running `code-review-graph build` (it scans the whole project).",
       '    - **Step 3:** If exit code is non-zero (NOT INSTALLED) and project is > 200 files: **ASK the user** "Would you like me to run `pip install code-review-graph` to build a local map and cut token usage for this project?"',
     ].join("\n"),
-    to: [
-      "4. **Graph integration check (opt-in):** If `graphify-out/` directory is missing:",
-      "    - **Step 1:** Check availability: `which graphify` (Mac/Linux) or `where graphify` (Win).",
-      "    - **Step 2:** If installed: ask the user before running `graphify .` (scans the whole project).",
-      '    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `uv tool install graphifyy && graphify install --project && graphify .` to build a local code graph?"',
-      "    - **Step 4:** After tasks that modify code structure, remind the user to run `graphify update` to keep the graph current.",
-    ].join("\n"),
+    to: "4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.",
   },
 ];
 

@@ -70,6 +70,7 @@
 
 /**
  * @typedef {Object} ExistingHarness
+ * @property {boolean} [contextMode]  The context-mode plugin is installed or enabled (user registry or settings).
  * @property {boolean} claudeMd
  * @property {string[]} claudeMdFiles
  * @property {boolean} settings

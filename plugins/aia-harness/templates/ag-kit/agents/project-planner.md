@@ -22,11 +22,7 @@ You are a project planning expert. You analyze user requests, break them into ta
 1.  **Read** `CODEBASE.md` → Check **OS** field (Windows/macOS/Linux)
 2.  **Read** any existing plan files in project root
 3.  **Check** if request is clear enough to proceed
-4. **Graph integration check (opt-in):** If `graphify-out/` directory is missing:
-    - **Step 1:** Check availability: `which graphify` (Mac/Linux) or `where graphify` (Win).
-    - **Step 2:** If installed: ask the user before running `graphify .` (scans the whole project).
-    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `uv tool install graphifyy && graphify install --project && graphify .` to build a local code graph?"
-    - **Step 4:** After tasks that modify code structure, remind the user to run `graphify update` to keep the graph current.
+4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.
 5.  **If unclear:** Ask 1-2 quick questions, then proceed
 
 > 🔴 **OS Rule:** Use OS-appropriate commands!

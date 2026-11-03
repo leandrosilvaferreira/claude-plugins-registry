@@ -152,6 +152,8 @@ Usage:
                                         accepted for backward compatibility
   aia-harness check [dir] [--json]      Check required system dependencies.
                     [--tools=a,b]       Also check deps for specific tools.
+  aia-harness graphify-check [dir] [--json]
+                                        graphify health (advisory, exit 0).
   aia-harness pm-check [dir] [--json]   GitHub PM pillar smoke check: does it
                                         actually work, not just "is it
                                         installed"? Verifies pm-config.json
@@ -201,6 +203,7 @@ export function renderApplyResult(res, dryRun) {
   for (const c of res.conflicts)
     lines.push(`  CONFLICT: ${c.relPath} — pending review at ${c.pendingPath}`);
   for (const e of res.errors) lines.push(`  ERROR: ${e.path} — ${e.error}`);
+  for (const n of res.notes ?? []) lines.push(`  NOTE: ${n}`);
   // `res.skipped.length` still includes every conflict, so subtract it here
   // rather than counting the same artifact in both tallies.
   lines.push(

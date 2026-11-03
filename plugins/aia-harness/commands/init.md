@@ -291,10 +291,9 @@ a harness scaffolds fine without GitHub access:
       For each selected, check its package manager exists first, run it, tolerate
       failure, and report:
       - **rtk:** `command -v brew >/dev/null && brew install rtk || curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`
-      - **graphify** (from the target dir): `uv tool install graphifyy` then
-        `graphify install --project && graphify .`
+      - **graphify:** `uv tool install "graphifyy>=0.9.101"` only.
 
-        *NOTE: git hooks (post-commit, post-checkout) already copied by harness — do not run `graphify hook install`.*
+        *NOTE: never run `graphify install --project`, `graphify hook install`, `graphify .` or `graphify update .`. The harness already wired the skill, hooks and git rebuild hooks; the first graph build is bootstrapped by the hook.*
 
       This is the same set `/aia-harness:add-tools` step 3 installs — defer there for
       anything more.

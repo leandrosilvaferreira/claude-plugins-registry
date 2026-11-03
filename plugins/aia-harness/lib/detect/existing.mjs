@@ -2,8 +2,48 @@
  * Detect any harness artifacts already present in the project.
  * @module detect/existing
  */
+import os from "node:os";
 import path from "node:path";
 import { exists, isDir, listDirs, readText } from "../util/fs.mjs";
+
+/**
+ * True when the context-mode plugin is installed (user plugin registry) or
+ * enabled in the user/project/local settings, unless a settings file disables
+ * it explicitly (`enabledPlugins[key] === false`). Everything is parsed as
+ * JSON, so unrelated text never matches.
+ * @param {string} root
+ * @param {string} [home]  test seam; defaults to the OS home directory
+ * @returns {boolean}
+ */
+export function hasContextMode(root, home = os.homedir()) {
+  /** @param {string} f */
+  const json = (f) => {
+    try {
+      return JSON.parse(readText(f) ?? "{}");
+    } catch {
+      return {};
+    }
+  };
+  /** @type {Record<string, boolean>} */
+  const state = {};
+  const registry = json(path.join(home, ".claude", "plugins", "installed_plugins.json"))?.plugins;
+  if (registry && typeof registry === "object") {
+    for (const k of Object.keys(registry)) if (k.includes("context-mode")) state[k] = true;
+  }
+  // Later files override earlier ones: user < project < local.
+  for (const f of [
+    path.join(home, ".claude", "settings.json"),
+    path.join(root, ".claude", "settings.json"),
+    path.join(root, ".claude", "settings.local.json"),
+  ]) {
+    const enabled = json(f)?.enabledPlugins;
+    if (enabled == null || typeof enabled !== "object") continue;
+    for (const [k, v] of Object.entries(enabled)) {
+      if (k.includes("context-mode")) state[k] = Boolean(v);
+    }
+  }
+  return Object.values(state).some(Boolean);
+}
 
 /**
  * @param {string} root
@@ -25,6 +65,7 @@ export function detectExistingHarness(root, files) {
   };
 
   return {
+    contextMode: hasContextMode(root),
     claudeMd: claudeMdFiles.length > 0,
     claudeMdFiles,
     settings: exists(path.join(claudeDir, "settings.json")),

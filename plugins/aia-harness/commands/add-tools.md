@@ -84,7 +84,7 @@ not show which keys the merge adds — it prints only `would update: .claude/set
 compare the plan's `settings` artifact `content` (a JSON string) with the existing
 `.claude/settings.json`: whatever it has and the file lacks is what the merge adds. The tools' own
 entries are the expected part: the `rtk-hook.mjs` hook under `hooks.PreToolUse` (matcher `Bash`)
-and, with graphify, the `graphify-orient.mjs` group (matcher `Bash|Read|Glob`). If the merge would
+and, with graphify, the `graphify-orient.mjs` group (matcher `Bash|Read|Glob|Grep`). If the merge would
 add anything else — an `env` key, a `permissions` entry, another hook — look at each extra hook
 first: the plan artifact whose `relPath` is its script (`.claude/hooks/<script>`) carries
 `exists`, and `false` means the script is not on disk. This apply installs no script beyond the
@@ -103,7 +103,7 @@ Then apply:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" apply "${1:-$CLAUDE_PROJECT_DIR}" --yes \
-  --only=hook:rtk-hook.mjs,hook:hook-io.mjs,tool-skill:claude-code-worktrees:claude-code-worktrees,tool-skill:graphify,graphifyignore,graphify-orient-hook,graphify-git-hook:post-commit,graphify-git-hook:post-checkout,claude-md:graphify-skill,claude-md:graphify-root,settings \
+  --only=hook:rtk-hook.mjs,hook:hook-io.mjs,tool-skill:claude-code-worktrees:claude-code-worktrees,tool-skill:graphify,graphifyignore,graphify-hook:graphify-orient.mjs,graphify-hook:graphify-session-ctx.mjs,graphify-hook:graphify-build-runner.mjs,graphify-hook:graphify-spawn.mjs,graphify-hook:graphify-rebuild.mjs,graphify-git-hooks,claude-md:graphify-skill,claude-md:graphify-root,settings \
   --large-files=<mode> --json
 ```
 
@@ -276,14 +276,10 @@ Windows (`win32`):
 winget install astral-sh.uv
 ```
 
-Once `uv` is available, install the graphify binary and build the graph:
+Once `uv` is available, install the graphify binary. Do not build the graph by hand: the first build is bootstrapped by the hook.
 
 ```bash
-uv tool install graphifyy
-```
-
-```bash
-graphify .
+uv tool install "graphifyy>=0.9.101"
 ```
 
 **No API key needed for source code indexing.** graphify indexes source code via AST extraction without any LLM API key — that is the primary objective. A `GEMINI_API_KEY` / `GOOGLE_API_KEY` is only needed for semantic extraction of docs, papers, and images. If graphify prints a warning about a missing API key, ignore it and continue — the source code graph will be fully built.
@@ -291,15 +287,14 @@ graphify .
 **`graphify-out/` is a local artifact — never commit it.** `apply` already adds a
 blanket `graphify-out/` entry to `.gitignore` (not just `cost.json`/`cache/`): every
 teammate builds and rebuilds their own graph locally, kept current automatically by
-the `.git/hooks/post-commit` / `post-checkout` hooks installed offline by this command,
-plus `graphify update .`. Do NOT `git add graphify-out/` and do NOT remove or narrow
+the rebuild hooks wired offline by this command into the project's git-hook manager. Do NOT `git add graphify-out/` and do NOT remove or narrow
 that `.gitignore` entry.
 
-**NOTE:** Do NOT run `graphify install --project` or `graphify hook install`. The
+**NOTE:** Do NOT run `graphify install --project`, `graphify hook install`, `graphify .` or `graphify update .`. The
 harness already wired everything they would install — the `/graphify` skill
 (`.claude/skills/graphify/`), the PreToolUse orientation hook (a cross-platform Node
 hook at `.claude/hooks/graphify-orient.mjs`, wired in `.claude/settings.json`), and the
-git hooks (`.git/hooks/post-commit`, `post-checkout`) — offline during `apply`. The
+git rebuild hooks (`.claude/hooks/graphify-rebuild.mjs`) — offline during `apply`. The
 harness hook replaces graphify's `python3`/`sh` inline hooks with plain Node (no system
 `python3` needed; runs on Windows too); running graphify's own installer would add a
 second, redundant orientation hook. You only need the binary (above) to build and query

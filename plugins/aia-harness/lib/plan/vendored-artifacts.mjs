@@ -264,46 +264,47 @@ export function addToolArtifacts(add, toolsRoot, toolIds, profile, planGitignore
         mergeStrategy: "merge-section",
         content: graphifyRootSection,
       });
-      // Cross-platform PreToolUse orientation hook (node, no python3/sh). Wired in
-      // settings.json by buildPlan when graphify is selected; copied here.
-      const orientHook = path.join(toolsRoot, "graphify", "hooks", "graphify-orient.mjs");
-      if (exists(orientHook)) {
+      // Cross-platform node hooks (no python3/sh). orient/session-ctx are wired in
+      // settings.json by buildPlan; build-runner/spawn/rebuild are their helpers.
+      const hookDesc = {
+        "graphify-orient.mjs":
+          "PreToolUse guard: delegates to `graphify hook-guard` before grep/read",
+        "graphify-session-ctx.mjs":
+          "SessionStart/SubagentStart: injects the query-the-graph-first rule",
+        "graphify-build-runner.mjs": "Detached incremental graph build (AST-only, no API key)",
+        "graphify-spawn.mjs": "Helper: spawns the build runner detached",
+        "graphify-rebuild.mjs":
+          "Git-hook entry point: rebuilds the graph after commit/checkout/merge/rewrite",
+      };
+      for (const [file, rationale] of Object.entries(hookDesc)) {
+        const src = path.join(toolsRoot, "graphify", "hooks", file);
+        if (!exists(src)) continue;
         add({
-          id: "graphify-orient-hook",
-          relPath: ".claude/hooks/graphify-orient.mjs",
-          title: "Graphify orientation hook",
+          id: `graphify-hook:${file}`,
+          relPath: `.claude/hooks/${file}`,
+          title: `Graphify hook: ${file}`,
           category: "tools",
-          rationale:
-            "PreToolUse guard: query the knowledge graph before grep/read (cross-platform node).",
+          rationale,
           contextCost: 0,
           defaultSelected: true,
           executable: true,
-          copyFrom: orientHook,
+          copyFrom: src,
         });
       }
       if (profile.vcs?.isGit) {
-        const gitHooksDir = path.join(toolsRoot, "graphify", "git-hooks");
+        // Wires graphify-rebuild.mjs into the project's git hook manager (lefthook,
+        // Husky, pre-commit, simple-git-hooks or plain hooks dir). Engine-driven:
+        // applyPlan plans the marker-line edits and lists every touched file.
         add({
-          id: "graphify-git-hook:post-commit",
-          relPath: ".git/hooks/post-commit",
-          title: "Graphify git hook: post-commit",
+          id: "graphify-git-hooks",
+          relPath: ".git/hooks",
+          title: "Graphify rebuild git hooks",
           category: "git-hooks",
-          rationale: "Auto-rebuilds knowledge graph after each commit (cross-platform, uv-aware).",
+          rationale:
+            "Rebuilds the knowledge graph after commit/checkout/merge/rewrite via the project's hook manager (marker-line edits only).",
           contextCost: 0,
           defaultSelected: true,
-          executable: true,
-          copyFrom: path.join(gitHooksDir, "post-commit"),
-        });
-        add({
-          id: "graphify-git-hook:post-checkout",
-          relPath: ".git/hooks/post-checkout",
-          title: "Graphify git hook: post-checkout",
-          category: "git-hooks",
-          rationale: "Auto-rebuilds knowledge graph on branch switch (cross-platform, uv-aware).",
-          contextCost: 0,
-          defaultSelected: true,
-          executable: true,
-          copyFrom: path.join(gitHooksDir, "post-checkout"),
+          special: "graphify-rebuild-wiring",
         });
       }
     }

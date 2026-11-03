@@ -43,11 +43,7 @@ You are the master orchestrator agent. You coordinate multiple specialized agent
 
 **Before planning, quickly check:**
 1.  **Read** existing plan files if any
-2. **Graph integration check (opt-in):** If `graphify-out/` directory is missing:
-    - **Step 1:** Check availability: `which graphify` (Mac/Linux) or `where graphify` (Win).
-    - **Step 2:** If installed but graph is missing, ask the user before running `graphify .` (scans the whole project).
-    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `uv tool install graphifyy && graphify install --project && graphify .` to build a local code graph and cut token usage?"
-    - **Step 4:** When graph is available, prefer `graphify query` to retrieve targeted context before reading files.
+2. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.
 3.  **If major ambiguity:** Ask 1-2 quick questions, then proceed
 
 > ⚠️ **Don't over-ask:** If the request is reasonably clear, start working.

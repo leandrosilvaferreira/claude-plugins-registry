@@ -271,6 +271,9 @@ export function renderSettings(profile, extraHooks = {}, opts = {}) {
       // root after every command, fixing the drift at its source. Value must
       // stay the string "1" — the official schema's enum is ["0","1"].
       CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1",
+      // CONTEXT_MODE_BASH_NUDGE_MIN_COMMAND_BYTES is deliberately NOT set here:
+      // this file is committed and must not depend on the machine that ran the
+      // scan. `graphify-check` advises it for developers who run context-mode.
     },
     showClearContextOnPlanAccept: true,
     autoMemoryEnabled: true,

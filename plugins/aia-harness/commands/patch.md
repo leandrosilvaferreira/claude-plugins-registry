@@ -85,8 +85,8 @@ Parse the JSON. Group artifact IDs by prefix into these logical categories
 | `mcp` — .mcp.json | `mcp` (exact) |
 | `skills` — first-party + ECC + ag-kit skills | starts with `skill:`, `ecc-skill:`, `agkit-skill:` |
 | `agents` — ECC + ag-kit + first-party project agents (installs best-practice condition-shaped routing) | starts with `ecc-agent:`, `agkit-agent:`, `agent:project:` |
-| `tools` — rtk hook, graphify (caveman/ponytail are global plugins, not patched here) | starts with `tool-skill:`, `tool-hooks:`, `graphifyignore` (exact), or `graphify-orient-hook` (exact) |
-| `git-hooks` — graphify git hooks (post-commit, post-checkout) | starts with `graphify-git-hook:` |
+| `tools` — rtk hook, graphify (caveman/ponytail are global plugins, not patched here) | starts with `tool-skill:`, `tool-hooks:`, `graphifyignore` (exact), or `graphify-hook:` |
+| `git-hooks` — graphify rebuild wiring into the project's hook manager | `graphify-git-hooks` (exact) |
 | `github-pm` — skill, commands, templates, workflows | starts with `github-pm:` |
 | `obsidian` — vault-memory pillar (offered only when it is already installed — see below) | starts with `obsidian:` |
 | `docs` — harness strategies doc | `strategies` (exact) |
@@ -130,7 +130,7 @@ disk fails with `MODULE_NOT_FOUND` on every prompt or tool call. Compare the pla
 `content` (a JSON string) with the existing `.claude/settings.json` (all of it is new when the file
 is absent). For each hook entry the file lacks, the plan artifact whose `relPath` is its script
 (`.claude/hooks/<script>`) carries `exists`. Where it is `false` and that artifact is not already
-selected, collect its `id` (`hook:<script>`, `graphify-orient-hook`, `obsidian:hook:<name>` — look
+selected, collect its `id` (`hook:<script>`, `graphify-hook:<script>`, `obsidian:hook:<name>` — look
 it up by `relPath`), plus the id of every sibling script it imports (`./x.mjs`) or
 spawns (`worktree-create.mjs` → `worktree-seed.mjs`) — read `copyFrom`, or `content` if
 generated — that is also `exists: false`, such as `hook:hook-io.mjs`. If any were

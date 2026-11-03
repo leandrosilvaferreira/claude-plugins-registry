@@ -175,6 +175,8 @@ export const GRAPHIFY_ROOT_MARKER =
  * root `CLAUDE.md` the base harness generates. Guarded by GRAPHIFY_ROOT_MARKER,
  * placed right under the heading. Authored as a joined line array so
  * the many inline-code backticks and quotes stay literal (no template escaping).
+ * The text is unconditional: a committed file must not depend on which plugins
+ * the developer who ran the scan had installed.
  * @returns {string}
  */
 export function renderGraphifyRootClaudeMdSection() {
@@ -183,15 +185,14 @@ export function renderGraphifyRootClaudeMdSection() {
       "## graphify",
       GRAPHIFY_ROOT_MARKER,
       "",
-      "When graphify-out/graph.json has been generated, it holds a knowledge graph of this project — god nodes, community structure, and cross-file relationships.",
+      "When graphify-out/graph.json exists, it holds a knowledge graph of this project: god nodes, communities and cross-file relationships.",
       "",
       "Rules:",
       "",
-      '- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.',
-      "- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.",
-      "- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.",
-      "- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).",
-      '- Investigating code (file search, implementations, call sites, "where is X"): alongside graphify, dispatch specialist subagents (`model: haiku`) in parallel — never one at a time, never generic-only. Cuts investigation time.',
+      '- To locate code or trace a flow, run `graphify query "<question>"`, `graphify explain "<concept>"` or `graphify path "<A>" "<B>"` first — before rg/grep/find or reading files — via plain Bash, not ctx_execute. Output TRUNCATED: pass `--budget <n>` or narrow the question. Skip the graph when the exact path is known.',
+      "- Never run `graphify update .`, `graphify .`, `graphify install` or `graphify extract`. Git hooks rebuild the graph after commit, checkout, merge and rewrite.",
+      "- A hook injects this rule in every session and subagent. Fan out code investigation to specialist subagents (`model: haiku`) in parallel, never one at a time.",
+      "- If context-mode is installed, its `ctx_*` tools are only for large output. Keep graphify, git and rtk on plain Bash.",
     ].join("\n") + "\n"
   );
 }

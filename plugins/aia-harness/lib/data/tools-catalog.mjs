@@ -13,6 +13,9 @@
 
 /** @typedef {import('../profile.mjs').ProjectProfile} ProjectProfile */
 
+/** Minimum graphifyy release: needs `hook-guard` and `extract --code-only --allow-dedup-shrink`. */
+export const GRAPHIFY_MIN_VERSION = "0.9.101";
+
 /**
  * @typedef {Object} ToolHook
  * @property {"SessionStart"|"UserPromptSubmit"|"PreToolUse"|"PostToolUse"|"Stop"} event
@@ -33,6 +36,7 @@
  * @property {string[]} deps          e.g. "node", "binary:rtk", "uv"
  * @property {ToolHook[]} hooks       Settings-hook entries to wire.
  * @property {(p: ProjectProfile) => boolean} recommended
+ * @property {string} [minVersion]   Minimum supported release of the tool's CLI (cli-strategy tools).
  * @property {string} [detectIn]      Relative path from project root whose existence
  *                                    signals this tool is installed. Required for
  *                                    cli-strategy tools so detectInstalledTools() can
@@ -78,6 +82,7 @@ export const TOOLS = [
   },
   {
     id: "graphify",
+    minVersion: GRAPHIFY_MIN_VERSION,
     name: "Graphify",
     category: "code-graph",
     strategy: "cli",

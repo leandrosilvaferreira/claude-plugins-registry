@@ -29,6 +29,7 @@ import { GH_SCOPES } from "../lib/data/gh-scopes.mjs";
 import { auditRootClaudeMdSections } from "../lib/generate/root-sections.mjs";
 import { checkPluginVersion } from "../lib/version-check.mjs";
 import { runPmCheck } from "../lib/detect/pm-check-io.mjs";
+import { runGraphifyCheck, renderGraphifyReport } from "../lib/doctor/graphify-health.mjs";
 import { exists, readText, readJson } from "../lib/util/fs.mjs";
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -138,6 +139,15 @@ function main() {
     // Missing scopes are advisory: the exit code stays driven by the dep
     // status alone, so `ghAuth` can never halt a harness operation.
     return report.status === "block" ? 1 : 0;
+  }
+
+  if (cmd === "graphify-check") {
+    // Advisory report: findings never change the exit code.
+    const report = runGraphifyCheck(dir);
+    process.stdout.write(
+      (flags.has("json") ? JSON.stringify(report, null, 2) : renderGraphifyReport(report)) + "\n",
+    );
+    return 0;
   }
 
   if (cmd === "pm-check") {
