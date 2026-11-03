@@ -5,100 +5,31 @@
 // is a one-shot, cancellable `$.clock.after` that reverts the two-click confirm label.
 import { atom, read, update } from "claude-code";
 
-import { isBandEnabled } from "./lib/marker.mjs";
 import { isHomeDir } from "./lib/home-guard.mjs";
-import { resolveWorktree } from "./lib/worktree.mjs";
+import { drawing, marker, worktreeOf } from "./band-io.mjs";
 import { createGitSource } from "./lib/git-source.mjs";
-import { availableButtons, buildModel, buttonLabel, wrapsNatively } from "./lib/layout.mjs";
+import { availableButtons, buildModel, wrapsNatively } from "./lib/layout.mjs";
+import { drawBand } from "./lib/band-view.mjs";
+import {
+  COMMANDS,
+  CONFIRM_MS,
+  CONFIRMED,
+  EMPTY,
+  prValue,
+  stillArmed,
+  targetOf,
+} from "./lib/band-state.mjs";
 
 /**
  * @typedef {import("./types/index.js").StatusBandState} State
  * @typedef {import("./lib/layout.mjs").ButtonId} ButtonId
  */
 
-const CONFIRM_MS = 5000;
-
-/** @type {Record<ButtonId, string>} */
-const COMMANDS = {
-  "issue-work-loop": "pm:issue-work-in-loop",
-  "issue-work": "pm:issue-work",
-  "commit-pr": "pm:commit-push-pr",
-  "merge-pr": "pm:pr-merge",
-  "remove-worktree": "pm:worktree-remove",
-};
-/** Buttons that need a second click within CONFIRM_MS. */
-const CONFIRMED = new Set(["merge-pr", "remove-worktree"]);
-
-/** @type {State} */
-const EMPTY = {
-  enabled: false,
-  pmFiles: [],
-  worktree: "",
-  branch: "",
-  pr: null,
-  confirm: null,
-  rev: 0,
-};
 const band = atom({ plugin: "aia-harness", key: "statusBand" }, EMPTY);
-
-/**
- * What a confirm click acts on: the PR number (merge-pr) or the worktree name (remove-worktree).
- * @param {{ pr: { number: number } | null, worktree: string }} s
- * @param {string} id
- * @returns {string}
- */
-const targetOf = (s, id) =>
-  id === "merge-pr"
-    ? s.pr
-      ? String(s.pr.number)
-      : ""
-    : id === "remove-worktree"
-      ? s.worktree
-      : "";
-
-/**
- * Keeps an armed confirm only while its target is still the current one.
- * @param {State["confirm"]} c @param {{ pr: { number: number } | null, worktree: string }} s
- * @returns {State["confirm"]}
- */
-const stillArmed = (c, s) => (c && c.target === targetOf(s, c.id) ? c : null);
 
 /** @param {any} $ @returns {Promise<State>} */
 const load = async ($) => ({ ...EMPTY, ...(await read($, band)) });
 
-/**
- * Link refuses the whole tree on a bad href, so only a canonical https URL becomes a Link.
- * @param {string} url
- */
-function safeHref(url) {
-  try {
-    return /^https:\/\/[\x21-\x7e]+$/.test(url) && !url.includes("@") && new URL(url).href === url;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Worktree of a directory. `resolveWorktree` is synchronous, so the `.git` candidates it
- * asks about are collected first, checked through `$.fs`, then asked again with the answers.
- * @param {any} $ @param {string} cwd
- */
-async function worktreeOf($, cwd) {
-  /** @type {string[]} */
-  const asked = [];
-  resolveWorktree(cwd, (p) => (asked.push(p), false));
-  const found = new Set();
-  for (const p of asked) if (await $.fs.exists(p).catch(() => false)) found.add(p);
-  return resolveWorktree(cwd, (p) => found.has(p));
-}
-
-/** @param {import("./lib/git-source.mjs").PullRequest | undefined} pr */
-const prValue = (pr) => (pr ? { number: pr.number, url: pr.url } : null);
-
-// shortcut: module-level state assumes ONE module instance per Claude Code process; if that
-// stops holding, key it by `$.session.id()`.
-/** @type {Map<string, { mtime: number, enabled: boolean, pmFiles: string[] }>} */
-const markers = new Map();
 /** True once a refresh got past the drawing gate for this session; a first render asks for one until then. */
 let refreshed = false;
 /** The one-shot timer that runs the first refresh outside the render hook. */
@@ -124,19 +55,6 @@ const gitSource = createGitSource({
   run: (argv, opts) => /** @type {NonNullable<typeof io>} */ (io).run(argv, opts),
   now: () => lastNow,
 });
-
-/**
- * True while any surface draws. The SDK (VS Code extension) starts with none and gets one later;
- * a headless -p run never has one. Never rejects.
- * @param {any} $
- */
-async function drawing($) {
-  try {
-    return (await $.session.surfaces()).length > 0;
-  } catch {
-    return false;
-  }
-}
 
 function cancelFirstTimer() {
   firstTimer?.cancel();
@@ -170,31 +88,6 @@ async function dropConfirm($) {
   await update($, band, (/** @type {State} */ x) => ({ ...EMPTY, ...x, confirm: null })).catch(
     () => {},
   );
-}
-
-/**
- * Marker result per project root, valid while settings.json keeps its mtime.
- * @param {any} $ @param {string} root
- */
-async function marker($, root) {
-  const file = `${root}/.claude/settings.json`;
-  const mtime = await $.fs.stat(file).then(
-    (/** @type {any} */ st) => st.mtimeMs,
-    () => -1,
-  );
-  const hit = markers.get(root);
-  if (hit && hit.mtime === mtime) return hit;
-  const enabled = mtime >= 0 && isBandEnabled(await $.fs.read(file).catch(() => undefined));
-  const entries = enabled ? await $.fs.list(`${root}/.claude/commands/pm`).catch(() => []) : [];
-  const value = {
-    mtime,
-    enabled,
-    pmFiles: entries
-      .filter((/** @type {any} */ f) => f.kind === "file")
-      .map((/** @type {any} */ f) => f.name),
-  };
-  markers.set(root, value);
-  return value;
 }
 
 /**
@@ -386,12 +279,14 @@ export const register = (on) => {
           const until = t + CONFIRM_MS;
           let fire = false;
           let armedNow = false;
+          let firedTarget = "";
           // The updater may run again on a version miss: it recomputes `fire` from `x` each time.
           await update($, band, (/** @type {State} */ x) => {
             const target = targetOf(x, id);
             const c = x.confirm;
             const confirmed = !!c && c.id === id && c.target === target && t < c.until;
             fire = !CONFIRMED.has(id) || confirmed;
+            firedTarget = target;
             armedNow = !fire && target !== "";
             return {
               ...EMPTY,
@@ -405,7 +300,11 @@ export const register = (on) => {
           }
           cancelConfirmTimer();
           try {
-            await $.command.run({ command: COMMANDS[id] });
+            // merge-pr gets the armed PR number: the merge hits the PR the label showed, not whatever the branch resolves to.
+            await $.command.run({
+              command: COMMANDS[id],
+              ...(id === "merge-pr" ? { args: firedTarget } : {}),
+            });
           } catch {
             $.ui.toast("aia-harness status band: could not run the command");
           }
@@ -429,93 +328,10 @@ export const register = (on) => {
         await update($, band, (x) => ({ ...EMPTY, ...x, rev: x.rev + 1 }));
       };
 
-      // The close button leads the first row: the first button row, else the first info row.
-      const closeButton = () => Button({ key: "close", plain: true, label: "✕", onPress: close });
-      const prItem = () =>
-        s.pr && safeHref(s.pr.url)
-          ? Link({ href: s.pr.url, children: [Text({ children: `#${s.pr.number} ↗` })] })
-          : Text({ children: `#${s.pr?.number} ↗` });
-      let mine;
-      if (wrap) {
-        // Proportional font: one wrapping row, the panel decides where to break by its real width.
-        const info = [];
-        if (s.worktree)
-          info.push(
-            Text({ dimColor: true, wrap: "truncate-middle", children: `\u{1F333} ${s.worktree}` }),
-          );
-        if (s.branch)
-          info.push(Text({ dimColor: true, wrap: "truncate-middle", children: `⎇ ${s.branch}` }));
-        if (s.pr) info.push(Box({ key: "info-pr", children: [prItem()] }));
-        const rowProps = {
-          flexDirection: "row",
-          flexWrap: "wrap",
-          columnGap: 1,
-          rowGap: 0,
-          alignItems: "center",
-        };
-        const btns = buttons.map((id) =>
-          Button({
-            key: `btn-${id}`,
-            plain: true,
-            label: buttonLabel(id, id === armed, s.pr?.number),
-            onPress: () => press(id),
-          }),
-        );
-        // The line breaks after the last button: info starts a row of its own. Without buttons or info there is one row.
-        if (btns.length && info.length)
-          mine = Box({
-            key: "band-wrap",
-            flexDirection: "column",
-            children: [
-              Box({ key: "band-buttons", ...rowProps, children: [closeButton(), ...btns] }),
-              Box({ key: "band-info", ...rowProps, children: info }),
-            ],
-          });
-        else
-          mine = Box({
-            key: "band-wrap",
-            ...rowProps,
-            children: [closeButton(), ...btns, ...info],
-          });
-      }
-      const rows = model.buttonRows.map((row, r) =>
-        Box({
-          key: `btn-row-${r}`,
-          flexDirection: "row",
-          gap: 1,
-          children: [
-            ...(r === 0 ? [closeButton()] : []),
-            ...row.map((b) =>
-              Button({
-                key: `btn-${b.id}`,
-                plain: true,
-                label: b.label,
-                onPress: () => press(b.id),
-              }),
-            ),
-          ],
-        }),
+      return drawBand(
+        { Box, Text, Button, Link },
+        { s, model, wrap, buttons, armed, press, close, bodyColumns: e.props.bodyColumns, below },
       );
-      model.infoRows.forEach((row, r) => {
-        const items = row.map((i) => {
-          if (i.kind === "pr") return prItem();
-          return Text({
-            dimColor: true,
-            children: `${i.kind === "worktree" ? "\u{1F333}" : "⎇"} ${i.text}`,
-          });
-        });
-        rows.push(
-          Box({
-            key: `info-row-${r}`,
-            flexDirection: "row",
-            gap: 2,
-            width: e.props.bodyColumns,
-            children: r === 0 && !model.buttonRows.length ? [closeButton(), ...items] : items,
-          }),
-        );
-      });
-      mine ??= Box({ flexDirection: "column", children: rows });
-      return below ? Box({ flexDirection: "column", children: [mine, below] }) : mine;
     } catch {
       return below;
     }
