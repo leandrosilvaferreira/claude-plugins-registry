@@ -9,7 +9,7 @@ import { isBandEnabled } from "./lib/marker.mjs";
 import { isHomeDir } from "./lib/home-guard.mjs";
 import { resolveWorktree } from "./lib/worktree.mjs";
 import { createGitSource } from "./lib/git-source.mjs";
-import { availableButtons, buildModel } from "./lib/layout.mjs";
+import { availableButtons, buildModel, buttonLabel, wrapsNatively } from "./lib/layout.mjs";
 
 /**
  * @typedef {import("./types/index.js").StatusBandState} State
@@ -363,14 +363,18 @@ export const register = (on) => {
         s.confirm && now < s.confirm.until && s.confirm.target === targetOf(s, s.confirm.id)
           ? /** @type {ButtonId} */ (s.confirm.id)
           : undefined;
-      const model = buildModel({
-        worktree: s.worktree || undefined,
-        branch: s.branch || undefined,
-        pr: s.pr || undefined,
-        buttons: availableButtons(s.pmFiles, { hasPr: !!s.pr, inWorktree: !!s.worktree }),
-        columns: e.props.bodyColumns,
-        armed,
-      });
+      const buttons = availableButtons(s.pmFiles, { hasPr: !!s.pr, inWorktree: !!s.worktree });
+      const wrap = wrapsNatively(e.surface);
+      const model = wrap
+        ? { buttonRows: [], infoRows: [] }
+        : buildModel({
+            worktree: s.worktree || undefined,
+            branch: s.branch || undefined,
+            pr: s.pr || undefined,
+            buttons,
+            columns: e.props.bodyColumns,
+            armed,
+          });
 
       /** @param {ButtonId} id */
       const press = async (id) => {
@@ -427,6 +431,42 @@ export const register = (on) => {
 
       // The close button leads the first row: the first button row, else the first info row.
       const closeButton = () => Button({ key: "close", plain: true, label: "✕", onPress: close });
+      const prItem = () =>
+        s.pr && safeHref(s.pr.url)
+          ? Link({ href: s.pr.url, children: [Text({ children: `#${s.pr.number} ↗` })] })
+          : Text({ children: `#${s.pr?.number} ↗` });
+      let mine;
+      if (wrap) {
+        // Proportional font: one wrapping row, the panel decides where to break by its real width.
+        const info = [];
+        if (s.worktree)
+          info.push(
+            Text({ dimColor: true, wrap: "truncate-middle", children: `\u{1F333} ${s.worktree}` }),
+          );
+        if (s.branch)
+          info.push(Text({ dimColor: true, wrap: "truncate-middle", children: `⎇ ${s.branch}` }));
+        if (s.pr) info.push(Box({ key: "info-pr", children: [prItem()] }));
+        mine = Box({
+          key: "band-wrap",
+          flexDirection: "row",
+          flexWrap: "wrap",
+          columnGap: 1,
+          rowGap: 0,
+          alignItems: "center",
+          children: [
+            closeButton(),
+            ...buttons.map((id) =>
+              Button({
+                key: `btn-${id}`,
+                plain: true,
+                label: buttonLabel(id, id === armed, s.pr?.number),
+                onPress: () => press(id),
+              }),
+            ),
+            ...info,
+          ],
+        });
+      }
       const rows = model.buttonRows.map((row, r) =>
         Box({
           key: `btn-row-${r}`,
@@ -447,11 +487,7 @@ export const register = (on) => {
       );
       model.infoRows.forEach((row, r) => {
         const items = row.map((i) => {
-          if (i.kind === "pr") {
-            return s.pr && safeHref(s.pr.url)
-              ? Link({ href: s.pr.url, children: [Text({ children: i.text })] })
-              : Text({ children: i.text });
-          }
+          if (i.kind === "pr") return prItem();
           return Text({
             dimColor: true,
             children: `${i.kind === "worktree" ? "\u{1F333}" : "⎇"} ${i.text}`,
@@ -467,7 +503,7 @@ export const register = (on) => {
           }),
         );
       });
-      const mine = Box({ flexDirection: "column", children: rows });
+      mine ??= Box({ flexDirection: "column", children: rows });
       return below ? Box({ flexDirection: "column", children: [mine, below] }) : mine;
     } catch {
       return below;

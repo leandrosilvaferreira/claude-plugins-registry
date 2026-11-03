@@ -388,6 +388,7 @@ A discreet band above the prompt of each Claude Code session. It shows the sessi
 
 - **Info line:** `🌳` worktree, `⎇` branch, `#482 ↗` open PR. Clicking the PR number opens it in the browser. An item that does not apply is hidden. Without buttons, `✕` leads the info line.
 - **Button line:** shown only when the project has `.claude/commands/pm/`. Left to right: `✕` (hide), `Issue work loop` (or `Issue work` when the loop command is absent), `Commit+PR`, `Merge PR`, `Remove worktree`. `Merge PR` appears only when the branch has an open PR. `Remove worktree` appears only inside a worktree.
+- **Layout:** in the terminal the band packs items into rows by terminal cells (at most 4 rows). In the VS Code extension and the Desktop app (proportional font) it is one wrapping row: `✕`, buttons, then worktree, branch and PR. The panel wraps by its real width. Long worktree and branch names are truncated in the middle only when one item is wider than the panel.
 - **Harness projects only:** the band appears where `.claude/settings.json` enables an `aia-harness@…` plugin. In any other project it draws nothing and runs no `git` or `gh`.
 - **Confirmation:** `Merge PR` and `Remove worktree` need two clicks. The first click changes the label to `Merge PR #482?` or `Remove worktree?`. A second click within 5 seconds runs the command. While any button command runs, other clicks do nothing.
 - **Hide and show:** `✕` hides the band in every project. `/aia-bar` toggles it. `/aia-bar on` or `/aia-bar off` sets it.
@@ -403,7 +404,7 @@ A session started in a project subdirectory does not find `.claude/settings.json
 
 Requirements: Claude Code 2.1.287 or later. `git` supplies the branch. `gh` is optional: without it, the PR item stays hidden.
 
-Status: automated tests cover the band's behaviour. A live check in the VS Code extension and in the terminal is pending.
+Status: automated tests cover the band's behaviour. A live check in the VS Code extension and in the terminal is pending (the native wrap is visible only live).
 
 ---
 

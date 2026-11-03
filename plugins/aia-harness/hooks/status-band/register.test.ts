@@ -510,3 +510,60 @@ test('without buttons the close button leads the first info row', async ($, on) 
   expect(await ui.findAll({ key: 'close' })).toHaveLength(1)
   await ui.unmount()
 })
+
+const REAL_PM = ['issue-work-in-loop.md', 'commit-push-pr.md', 'pr-merge.md', 'worktree-remove.md']
+const REAL_WT = '/repo/shop/.claude/worktrees/chore-graphify-hooks-agents'
+const REAL_NAME = 'chore-graphify-hooks-agents'
+const mountOn = ($: any, surface: string) => $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: { ...BAND.props, bodyColumns: 40 } })
+const realWorld = (on: any, ...surfaces: string[]) => {
+  const w = world(on, { cwd: REAL_WT, branch: REAL_NAME, pm: REAL_PM, surfaces })
+  w.setPr(217)
+  return w
+}
+
+test('on vscode and desktop the band is one wrapping row with the close button first', async ($, on) => {
+  realWorld(on, 'vscode', 'desktop')
+  await start($, REAL_WT)
+  for (const surface of ['vscode', 'desktop']) {
+    const ui = await mountOn($, surface)
+    const wrap = await ui.find({ key: 'band-wrap' })
+    expect(wrap.props.flexDirection).toBe('row')
+    expect(wrap.props.flexWrap).toBe('wrap')
+    const keys = wrap.children.map((c: any) => c.props.key ?? c.children[0])
+    expect(keys).toEqual(['close', 'btn-issue-work-loop', 'btn-commit-pr', 'btn-merge-pr', 'btn-remove-worktree', `\u{1F333} ${REAL_NAME}`, `⎇ ${REAL_NAME}`, 'info-pr'])
+    expect(await ui.find({ type: 'Text', text: new RegExp(REAL_NAME) })).toBeDefined()
+    expect((await ui.find({ type: 'Link' })).props.href).toBe('https://github.com/o/r/pull/217')
+    expect(await ui.find({ key: 'btn-row-0' })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('on the terminal the band keeps the cell-packed rows', async ($, on) => {
+  realWorld(on, 'terminal')
+  await start($, REAL_WT)
+  const ui = await mountOn($, 'terminal')
+  expect(await ui.find({ key: 'band-wrap' })).toBeUndefined()
+  const keys = (await ui.find({ key: 'btn-row-0' })).children.map((c: any) => c.props.key)
+  expect(keys[0]).toBe('close')
+  expect(await ui.find({ key: 'info-row-0' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the armed confirm label works in the wrapping row on vscode', async ($, on) => {
+  const w = realWorld(on, 'vscode')
+  await start($, REAL_WT)
+  const ui = await mountOn($, 'vscode')
+  await ui.press({ key: 'btn-merge-pr' })
+  expect(await label(ui, 'btn-merge-pr')).toContain('#217?')
+  expect(w.commands).toEqual([])
+  await ui.unmount()
+})
+
+test('long names use truncate-middle on vscode', async ($, on) => {
+  realWorld(on, 'vscode')
+  await start($, REAL_WT)
+  const ui = await mountOn($, 'vscode')
+  expect((await ui.find({ type: 'Text', text: /\u{1F333}/u })).props.wrap).toBe('truncate-middle')
+  expect((await ui.find({ type: 'Text', text: /⎇/ })).props.wrap).toBe('truncate-middle')
+  await ui.unmount()
+})

@@ -22,6 +22,17 @@ const CLOSE_INFO_WIDTH = 1 + GAP;
 const MAX_ROWS = 4;
 
 /**
+ * True on a surface with a proportional font (VS Code and Desktop only): there the panel
+ * wraps by its real width, so cell packing is wrong. Any other surface (`terminal`,
+ * `mobile`, unknown or missing) keeps the monospace cell packing.
+ * @param {string | undefined} surface
+ * @returns {boolean}
+ */
+export function wrapsNatively(surface) {
+  return surface === "vscode" || surface === "desktop";
+}
+
+/**
  * @param {string[]} entries File names in `.claude/commands/pm/`.
  * @returns {boolean} True when the project has any PM command file.
  */
