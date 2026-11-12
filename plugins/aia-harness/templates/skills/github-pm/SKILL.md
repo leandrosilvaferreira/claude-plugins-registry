@@ -81,6 +81,7 @@ For reading pm-config.json: local reference `references/pm-config-schema.md`.
 | "work on #N", "pick up #N", "create worktree for #N" | `references/02-work-issue.md` |
 | "close #N", "complete", "mark as done" | `references/03-close-issue.md` |
 | "backlog", "what is pending", "list issues", "what needs to be done" | `references/04-backlog.md` |
+| "work through an issue or epic autonomously", "run in a loop" | run the command `/pm:issue-work-in-loop` (the command itself reads the right `loop-mode-*` reference) |
 
 Load the relevant reference before responding. Each reference has the complete
 step-by-step — do not invent an alternative flow.

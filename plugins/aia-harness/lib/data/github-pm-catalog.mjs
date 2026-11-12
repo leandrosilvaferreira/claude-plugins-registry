@@ -4,7 +4,7 @@
  *
  * Templates live in:
  *   templates/skills/github-pm/      first-party skill
- *   templates/commands/pm/           10 /pm:* commands
+ *   templates/commands/pm/           11 /pm:* commands
  *   templates/github/                ISSUE_TEMPLATE, workflows, actions, pm-config
  *   templates/github-pm-ext/         vendored github-issues + github-project
  *
@@ -34,7 +34,7 @@ const GITHUB_PM_ARTIFACTS = [
   },
   {
     id: "github-pm:commands",
-    description: "10 /pm:* commands for the full issue→worktree→PR→merge loop",
+    description: "11 /pm:* commands for the full issue→worktree→PR→merge loop",
     copyFrom: path.join(T, "commands", "pm"),
     dest: ".claude/commands/pm",
   },

@@ -94,7 +94,7 @@ means the answer is unavailable, not that something is wrong.
    Skip steps 3-5.
 
 3. **Confirm** with `AskUserQuestion`:
-   "Install GitHub PM artifacts? (skill, 10 commands, issue templates, 4 workflows, pm-config template)"
+   "Install GitHub PM artifacts? (skill, 11 commands, issue templates, 4 workflows, pm-config template)"
    Options: "Yes, install" / "No, cancel"
 
 4. **Dry run preview** then **apply** using the IDs collected in step 2:
