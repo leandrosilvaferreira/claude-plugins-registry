@@ -8,9 +8,13 @@
  * session — re-injecting it on every turn keeps the directive live
  * regardless of session length or context compaction.
  *
- * Injection is unconditional: no filesystem check, no project-type gating,
- * no caching, no session flag. Pure context injection (additionalContext
- * only, never a permission decision), so it never blocks a session.
+ * Injection is unconditional: no project-type gating, no caching, no session
+ * flag. The only filesystem read is the optional data file
+ * `orchestration-mode.context.md` next to this hook: when it exists, is not
+ * blank and is at most 8192 bytes, its text replaces the built-in directive;
+ * otherwise (or on any read error) the built-in one is used. Pure context
+ * injection (additionalContext only, never a permission decision), so it
+ * never blocks a session.
  *
  * Cross-platform: plain Node (no shell), wired exec-form (`node <path>`) in
  * .claude/settings.json under UserPromptSubmit, no matcher (fires on every
@@ -19,6 +23,8 @@
  * Fails open on any I/O or parse error, including literal `null` on stdin
  * (exit 0, no output) — this hook must never block a session.
  */
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseHookEvent, readStdinRaw } from "./hook-io.mjs";
 
 // Anti-recursion guard — sub-session pollution prevention. Runners that spawn
@@ -54,6 +60,24 @@ Read-only investigation parallelizes by default.
 Every dispatch carries its own complete context. Subagents inherit nothing from this
 conversation: state the task, exact paths, constraints, and the expected return.`;
 
+const CONTEXT_FILE = fileURLToPath(new URL("./orchestration-mode.context.md", import.meta.url));
+const MAX_CONTEXT_BYTES = 8192;
+
+/**
+ * Directive text: the data file when usable, else the built-in constant. Fails open.
+ * @returns {string}
+ */
+function resolveContext() {
+  try {
+    if (fs.statSync(CONTEXT_FILE).size > MAX_CONTEXT_BYTES) return ORCHESTRATION_CONTEXT;
+    const raw = fs.readFileSync(CONTEXT_FILE, "utf8");
+    const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+    return text.trim() === "" ? ORCHESTRATION_CONTEXT : text;
+  } catch {
+    return ORCHESTRATION_CONTEXT;
+  }
+}
+
 const event = parseHookEvent(readStdinRaw());
 if (event === null) process.exit(0);
 
@@ -61,7 +85,7 @@ process.stdout.write(
   JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "UserPromptSubmit",
-      additionalContext: ORCHESTRATION_CONTEXT,
+      additionalContext: resolveContext(),
     },
   }),
 );

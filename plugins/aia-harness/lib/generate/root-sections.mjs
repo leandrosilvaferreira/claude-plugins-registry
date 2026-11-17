@@ -10,6 +10,7 @@
 import { BEHAVIORAL_MARKER, FIXED_RULES_MARKER, LEAN_DELIVERY_MARKER } from "./claude-md.mjs";
 import { AGENT_ROUTING_MARKER, PARALLEL_SDD_MARKER } from "./claude-md-agents.mjs";
 import { GRAPHIFY_ROOT_MARKER } from "./misc.mjs";
+import { SELF_IMPROVEMENT_MARKER } from "./self-improvement.mjs";
 
 /**
  * Sentinel comment marking the root-CLAUDE.md obsidian-vault section. Defined
@@ -139,6 +140,15 @@ export const ROOT_CLAUDE_MD_SECTIONS = [
     heading: "## Engineering rules",
     marker: FIXED_RULES_MARKER,
     required: true,
+    source: "render",
+    fix: "force-root",
+  },
+  {
+    id: "self-improvement",
+    label: "Self-improvement",
+    heading: "## Self-improvement — propose, never apply alone",
+    marker: SELF_IMPROVEMENT_MARKER,
+    required: false,
     source: "render",
     fix: "force-root",
   },

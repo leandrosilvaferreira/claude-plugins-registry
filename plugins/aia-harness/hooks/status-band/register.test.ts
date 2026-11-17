@@ -47,6 +47,7 @@ function world(
   }: Setup = {},
 ) {
   const clock = mock.clock(on, { now: 1000 });
+  let curBranch = branch;
   const mem = new Map<string, unknown>();
   on("store.get", ($: any, e: any) => ({ value: mem.get(e.key) }));
   on("store.set", ($: any, e: any) => (mem.set(e.key, e.value), { value: undefined }) as never);
@@ -69,6 +70,7 @@ function world(
   const runArgs: unknown[] = [];
   on("session.start", ($: any, e: any) => ({ cwd: e.cwd }));
   on("turn.complete", () => ({ text: "" }));
+  on("turn.start", ($: any, e: any) => ({ turnId: e.turnId }) as never);
   on("session.end", ($: any, e: any) => ({ sessionId: e.sessionId ?? "s1" }) as never);
   on(
     "command.register",
@@ -98,7 +100,7 @@ function world(
   on("process.run", ($: any, e: any) => {
     ran.push(e.argv);
     cwds.push(e.init?.cwd);
-    if (e.argv[0] === "git") return { value: { exitCode: 0, stdout: `${branch}\n`, stderr: "" } };
+    if (e.argv[0] === "git") return { value: { exitCode: 0, stdout: `${curBranch}\n`, stderr: "" } };
     return pr
       ? { value: { exitCode: 0, stdout: prJson(prNumber), stderr: "" } }
       : { value: { exitCode: 1, stdout: "", stderr: "none" } };
@@ -124,6 +126,9 @@ function world(
     gh: () => ran.filter((a) => a[0] === "gh").length,
     setPr: (n: number) => {
       prNumber = n;
+    },
+    setBranch: (b: string) => {
+      curBranch = b;
     },
     hold: () => {
       let open = () => {};
@@ -468,6 +473,74 @@ test("EnterWorktree refreshes in the new directory; ExitWorktree uses restoredCw
   await $.tool.call({ tool: "ExitWorktree" } as never);
   expect(w.cwds[w.cwds.length - 1]).toBe(ROOT);
   expect(await ui.find({ key: "btn-remove-worktree" })).toBeUndefined();
+  await ui.unmount();
+});
+
+// A full refresh is the only code that reads HOME (the home guard), so `refreshes()` counts them.
+const turn = async ($: any, w: any, extra: object = {}) => {
+  await $.turn.start({ text: "hi", turnId: "t", ...extra } as never);
+  await w.clock.advance(1);
+};
+
+test("turn.start refreshes when the branch changed outside Claude", async ($, on) => {
+  const w = world(on);
+  await start($);
+  const ui = await mount($);
+  const before = w.refreshes();
+  w.setBranch("feat/z");
+  await turn($, w);
+  expect(w.refreshes()).toBe(before + 1);
+  expect(await ui.find({ type: "Text", text: /feat\/z/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test("turn.start with the same branch reads git but never refreshes in full", async ($, on) => {
+  const w = world(on);
+  await start($);
+  const refreshes = w.refreshes();
+  const ran = w.ran.length;
+  await turn($, w);
+  expect(w.refreshes()).toBe(refreshes);
+  expect(w.ran.length).toBe(ran + 1);
+});
+
+test("turn.start does no git work while the band is hidden", async ($, on) => {
+  const w = world(on);
+  await start($);
+  w.mem.set("hidden", true);
+  w.setBranch("feat/z");
+  const ran = w.ran.length;
+  const refreshes = w.refreshes();
+  await turn($, w);
+  expect(w.ran.length).toBe(ran);
+  expect(w.refreshes()).toBe(refreshes);
+});
+
+test("turn.start before the first refresh does nothing", async ($, on) => {
+  const w = world(on, { surfaces: [] });
+  await $.session.start({ cwd: ROOT, surface: null, isInteractive: false } as never);
+  await turn($, w);
+  expect(w.ran.length).toBe(0);
+});
+
+test("turn.start of a subagent does nothing", async ($, on) => {
+  const w = world(on);
+  await start($);
+  const ran = w.ran.length;
+  w.setBranch("feat/z");
+  await turn($, w, { agentId: "sub-1" });
+  expect(w.ran.length).toBe(ran);
+});
+
+test("turn.start leaves the band alone when git cannot name the branch", async ($, on) => {
+  const w = world(on);
+  await start($);
+  const ui = await mount($);
+  const refreshes = w.refreshes();
+  w.setBranch("");
+  await turn($, w);
+  expect(w.refreshes()).toBe(refreshes);
+  expect(await ui.find({ type: "Text", text: /feat\/x/ })).toBeDefined();
   await ui.unmount();
 });
 

@@ -5,16 +5,15 @@
 // is a one-shot, cancellable `$.clock.after` that reverts the two-click confirm label.
 import { atom, read, update } from "claude-code";
 
-import { isHomeDir } from "./lib/home-guard.mjs";
-import { drawing, marker, worktreeOf } from "./band-io.mjs";
+import { drawing, isHome, marker, registerBarCommand, worktreeOf } from "./band-io.mjs";
 import { createGitSource } from "./lib/git-source.mjs";
 import { availableButtons, buildModel, wrapsNatively } from "./lib/layout.mjs";
 import { drawBand } from "./lib/band-view.mjs";
 import {
   COMMANDS,
   CONFIRM_MS,
-  CONFIRMED,
   EMPTY,
+  pressStep,
   prValue,
   stillArmed,
   targetOf,
@@ -106,13 +105,7 @@ async function refresh($, dir) {
   const root = wt ? wt.root : cwd;
   lastRoot = root;
   // The home directory is never a project: its .claude/settings.json is the user's own.
-  const home = {
-    home: await $.env.get("HOME").catch(() => undefined),
-    userProfile: await $.env.get("USERPROFILE").catch(() => undefined),
-    homeDrive: await $.env.get("HOMEDRIVE").catch(() => undefined),
-    homePath: await $.env.get("HOMEPATH").catch(() => undefined),
-  };
-  const m = isHomeDir(root, home) ? { enabled: false, pmFiles: [] } : await marker($, root);
+  const m = (await isHome($, root)) ? { enabled: false, pmFiles: [] } : await marker($, root);
   if (!m.enabled) {
     cancelConfirmTimer();
     if (JSON.stringify(await load($)) !== JSON.stringify(EMPTY)) {
@@ -122,15 +115,7 @@ async function refresh($, dir) {
   }
   if (!commandRegistered) {
     commandRegistered = true;
-    try {
-      await $.command.register({
-        name: "aia-bar",
-        description: "Show or hide the aia-harness status band",
-        argumentHint: "[on|off]",
-      });
-    } catch {
-      // Registering the command is a convenience.
-    }
+    await registerBarCommand($);
   }
   // A hidden band does no git/gh work; /aia-bar on refreshes when it comes back.
   if (hidden) return;
@@ -156,6 +141,19 @@ async function refreshSafe($, dir) {
   } catch {
     // The band is a convenience: a failed refresh leaves the last state.
   }
+}
+
+/**
+ * Runs a full refresh only when the branch on disk differs from the band's. A hidden or disabled
+ * band does no git work; a failed read or a detached HEAD (`undefined`) leaves the state alone.
+ * @param {any} $
+ */
+async function syncBranch($) {
+  if (!refreshed) return;
+  const state = await load($);
+  if (!state.enabled || (await $.store.get("hidden")) === true) return;
+  const branch = await gitSource.branch(lastRoot);
+  if (branch !== undefined && branch !== state.branch) await refreshSafe($);
 }
 
 /** @type {import("claude-code").Register} */
@@ -197,6 +195,21 @@ export const register = (on) => {
       // The band never breaks a tool call.
     }
     return r;
+  }).catch(($, e, next) => next(e));
+
+  // A branch switched outside Claude (another terminal) shows up soon after the next turn starts.
+  // The check runs in a one-shot timer, off the turn's critical path: the turn never waits for git.
+  on("turn.start", async ($, e, next) => {
+    if (!e.agentId && refreshed && lastRoot) {
+      try {
+        $.clock.after(0, () => {
+          syncBranch($).catch(() => {});
+        });
+      } catch {
+        // The band is a convenience.
+      }
+    }
+    return next(e);
   }).catch(($, e, next) => next(e));
 
   // /clear and /resume start over; `hidden` lives in the store and stays.
@@ -282,17 +295,9 @@ export const register = (on) => {
           let firedTarget = "";
           // The updater may run again on a version miss: it recomputes `fire` from `x` each time.
           await update($, band, (/** @type {State} */ x) => {
-            const target = targetOf(x, id);
-            const c = x.confirm;
-            const confirmed = !!c && c.id === id && c.target === target && t < c.until;
-            fire = !CONFIRMED.has(id) || confirmed;
-            firedTarget = target;
-            armedNow = !fire && target !== "";
-            return {
-              ...EMPTY,
-              ...x,
-              confirm: fire ? null : armedNow ? { id, target, until } : x.confirm,
-            };
+            const step = pressStep(x, id, t, until);
+            ({ fire, armedNow, target: firedTarget } = step);
+            return { ...EMPTY, ...x, confirm: step.confirm };
           });
           if (!fire) {
             if (armedNow) armConfirmTimer($, until);

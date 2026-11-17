@@ -21,7 +21,7 @@ import { detectAssetType, validateFrontmatter } from "./validate/frontmatter.mjs
  * @property {{ path: string, error: string }[]} errors
  * @property {boolean} dryRun
  * @property {{ id: string, relPath: string, category: string }[]} differs  Legacy: the pre-merge-default skip-and-report list. Populated only when a caller passes `merge: false` explicitly — the CLI never does, so `apply --json` output always has this empty. See `conflicts` instead.
- * @property {{ id: string, relPath: string, category: string, pendingPath: string }[]} conflicts
+ * @property {{ id: string, relPath: string, category: string, pendingPath: string, localFix?: { date: string, signature: string, reason: string, ref: string | null } }[]} conflicts
  * @property {string[]} [notes]  Follow-up actions for the user (e.g. "run `pre-commit install`").
  */
 import { mergeSettingsJson, mergeMcpJson } from "./apply/merge-json.mjs";
@@ -156,7 +156,8 @@ export function applyPlan(plan, root, opts = {}) {
         result.skipped.push(`${a.relPath} (identical)`);
         continue;
       }
-      if (!force) {
+      // The proposal ledger is append-only: never wipe it, even under force.
+      if (!force || a.id === "claude-md:proposal-ledger") {
         if (a.mergeStrategy === "merge-settings") {
           if (cur == null) {
             result.errors.push({

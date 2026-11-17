@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Session fixtures keep their bytes: one JSONL fixture carries CRLF on purpose (tests the \r strip).
+tests/fixtures/sessions/**/*.jsonl -text

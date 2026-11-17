@@ -264,6 +264,11 @@ initial harness commit are user intent. The `diff HEAD` catches uncommitted loca
 are the most likely to be lost and the least likely to be recoverable. Run it whenever the log
 is ambiguous or the file has uncommitted changes.
 
+A hunk that sits in a region with a `localFix` entry is an intentional local fix. Show the user
+its `reason` and `ref`, then classify the hunks of that region as "User customization → preserve".
+The default answer to question 7.5 keeps the local version. The `doctor` command uses section 7
+of this file, so it inherits the same rule.
+
 ### 7.3 Classify every hunk
 
 `Read` both files in full — the current one and `pendingPath` — and put each hunk into exactly
@@ -289,7 +294,8 @@ mechanically to the heading you have to match (`behavioral` → `## Behavioral g
 `lean-delivery` → `## Lean delivery — plan, execution and review`,
 `workflow-agents` → `## Workflow & Agents`, `agent-routing` →
 `### Superpowers → Project Specialists (mandatory bridging)`, `obsidian` → `## obsidian-vault`,
-`memory-imports` → the `@.claude/memory/MEMORY.md` import line rather than a heading). `missing`
+`memory-imports` → the `@.claude/memory/MEMORY.md` import line rather than a heading,
+`self-improvement` → `## Self-improvement — propose, never apply alone`). `missing`
 entries also carry a `label`, but `present` entries are bare id strings — and `present` is the
 common case when re-patching a configured project. So resolve ids to headings from the source of
 truth instead of guessing: `Read` the plugin's own

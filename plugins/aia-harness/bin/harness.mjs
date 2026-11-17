@@ -31,6 +31,12 @@ import { checkPluginVersion } from "../lib/version-check.mjs";
 import { runPmCheck } from "../lib/detect/pm-check-io.mjs";
 import { runGraphifyCheck, renderGraphifyReport } from "../lib/doctor/graphify-health.mjs";
 import { exists, readText, readJson } from "../lib/util/fs.mjs";
+import {
+  annotateConflicts,
+  LEDGER_REL_PATH,
+  localFixFor,
+  parseLedger,
+} from "../lib/sessions/ledger.mjs";
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Single source of truth: plugin.json's version (bumped in lockstep with package.json
@@ -44,7 +50,8 @@ const VERSION = JSON.parse(
 
 /**
  * @param {string[]} argv
- * @returns {{ cmd: string, dir: string, flags: Set<string>, opts: Record<string, string> }}
+ * @returns {{ cmd: string, dir: string, extra: string[], flags: Set<string>, opts: Record<string, string> }}
+ *   `extra`: positionals after the directory
  */
 function parseArgs(argv) {
   /** @type {Set<string>} */
@@ -62,7 +69,13 @@ function parseArgs(argv) {
       positional.push(a);
     }
   }
-  return { cmd: positional[0] ?? "help", dir: positional[1] ?? ".", flags, opts };
+  return {
+    cmd: positional[0] ?? "help",
+    dir: positional[1] ?? ".",
+    extra: positional.slice(2),
+    flags,
+    opts,
+  };
 }
 
 /**
@@ -213,6 +226,8 @@ function main() {
     });
     const selected = opts.only ? new Set(opts.only.split(",").map((s) => s.trim())) : undefined;
     const dryRun = !flags.has("yes");
+    // Read the ledger before apply: --force may rewrite files the ledger describes.
+    const ledgerText = readText(path.join(profile.root, LEDGER_REL_PATH));
     const res = applyPlan(plan, profile.root, {
       selected,
       dryRun,
@@ -222,6 +237,27 @@ function main() {
       // no-op) never has to be consulted here.
       merge: true,
     });
+    // Annotate conflicts, and name local fixes that a real --force write replaced.
+    if (ledgerText) {
+      const { entries } = parseLedger(ledgerText);
+      res.conflicts = annotateConflicts(res.conflicts, entries);
+      if (flags.has("force") && !dryRun) {
+        for (const a of plan.artifacts) {
+          if (selected && !selected.has(a.id)) continue;
+          const dirRel = `${a.relPath}/`;
+          const paths = res.updated.includes(dirRel)
+            ? [...new Set(entries.flatMap((e) => e.artifacts).filter((p) => p.startsWith(dirRel)))]
+            : res.updated.includes(a.relPath)
+              ? [a.relPath]
+              : [];
+          for (const p of paths) {
+            const fix = localFixFor(entries, p);
+            if (fix)
+              (res.notes ??= []).push(`overwrote local fix ${fix.signature} (${fix.date}) in ${p}`);
+          }
+        }
+      }
+    }
     if (flags.has("json")) {
       process.stdout.write(JSON.stringify(res, null, 2) + "\n");
     } else {
@@ -235,4 +271,23 @@ function main() {
   return 2;
 }
 
-process.exitCode = main();
+// Sessions and lens CLIs load lazily: their modules stay out of every other command.
+const parsed = parseArgs(process.argv.slice(2));
+// `--help` on a sessions-/lens- command runs that family's help subcommand instead.
+// The help flag is dropped: the CLIs reject flags their subcommand does not declare.
+const wantsHelp = parsed.flags.has("help");
+const flags = new Set(parsed.flags);
+flags.delete("help");
+if (/^sessions-/.test(parsed.cmd)) {
+  const { runSessionsCli } = await import("../lib/sessions/cli.mjs");
+  const cmd = wantsHelp ? "sessions-help" : parsed.cmd;
+  process.exitCode = await runSessionsCli(cmd, parsed.dir, flags, parsed.opts);
+} else if (/^lens-/.test(parsed.cmd)) {
+  const { runLensCli } = await import("../lib/evolve/replay-cli.mjs");
+  const cmd = wantsHelp ? "lens-help" : parsed.cmd;
+  process.exitCode = await runLensCli(cmd, parsed.dir, flags, parsed.opts, {
+    extraPositionals: parsed.extra,
+  });
+} else {
+  process.exitCode = main();
+}

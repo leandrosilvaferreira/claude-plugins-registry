@@ -41,6 +41,8 @@ means the answer is unavailable, not that something is wrong.
 | **Configure the harness from scratch** on a new project (diagnose → approve → apply with diffs) | `/aia-harness:init` |
 | **Audit** an existing harness and receive targeted fixes | `/aia-harness:doctor` |
 | **Update part** of a project that already has the harness (e.g. only `settings.json`, only hooks) | `/aia-harness:patch` |
+| **Find repeated harness friction** in past sessions and propose fixes | `/aia-harness:retro` |
+| **Check a review-lens edit** — replay approved review cases with the old and the new lens, within a budget | `/aia-harness:lens-check` |
 | **My project already has a customized harness** and I want the latest version without losing my edits | `/aia-harness:patch` — merges what's safe automatically, then adjudicates every conflicting file with you, diff by diff |
 | Re-apply **everything**, merging in changes and adjudicating whatever conflicts | `/aia-harness:patch` and select all categories |
 | Add **strategic MCP servers** (`.mcp.json`) | `/aia-harness:add-mcp` |
@@ -245,6 +247,34 @@ as their last step.
 and nothing is written until you approve.
 **Parameters:** `path` (optional).
 
+### `/aia-harness:retro [path] [--since=YYYY-MM-DD]`
+
+**What it does:** mines your past Claude Code transcripts for repeated friction (corrections,
+recovered failures, repeated questions), proposes a fix for each finding, and records every
+decision in the self-improvement ledger (`.claude/harness-proposals.md`). It reads transcripts and never sends them anywhere.
+**When to use:** after a few weeks of work with the harness, to find what keeps going wrong.
+**Writes files?** Only the fixes you approve, plus one ledger line per decision. Nothing is
+committed. The report is never written to the repository.
+**Parameters:** `path` (optional); `--since` (optional, default: the last 28 days).
+
+### `/aia-harness:lens-check [path] [add|run] [--candidate=worktree|<ref>]`
+
+**What it does:** optional replay check of an edit to a review lens. `add` stores review cases
+(a past gap, a diff, an expected finding) and asks you to approve each one. `run` replays the
+approved cases with the base lenses and with the candidate lenses, then reports whether the
+candidate found more. Engine subcommands: `lens-cases`, `lens-pr`, `lens-add`, `lens-approve`,
+`lens-run`, `lens-help`.
+**When to use:** after `/aia-harness:retro` proposes a lens edit, or before you keep a manual one.
+**Writes files?** `add` writes case files under `.claude/evals/cases/`. `run` writes run
+records only. It never changes your working tree, index or branch. It is advisory: it never
+blocks. `run` needs a budget you give, and it uses real tokens.
+**Cost:** `--budget` is a client-side estimate. With a subscription it limits plan usage. With an API key or cloud provider it is real money. `spentUsd` counts live spend only; reused records go in `reusedUsd` and never count against the budget.
+
+**Flags:** write every value flag as `--name=<value>`; a bare value exits 2. `--help` works on every `lens-*` and `sessions-*` subcommand.
+**Parameters:** `path` (optional); `add` or `run` (optional, asked when absent);
+`--candidate` (optional, default: the working tree); `--billing=api|subscription` (optional;
+required when `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, or a provider variable is set, else `run` exits 5).
+
 ---
 
 ## ⚙️ Engine CLI behind the commands
@@ -257,6 +287,8 @@ node bin/harness.mjs scan  [dir] [--json]     # diagnose → ProjectProfile (rea
 node bin/harness.mjs plan  [dir] [--json]     # ProjectProfile → HarnessPlan (no writes)
 node bin/harness.mjs apply [dir] [--yes]      # apply the plan (dry-run without --yes)
 node bin/harness.mjs version-check [--json]   # is this copy the latest published one?
+node bin/harness.mjs sessions-scan [dir] [--since=YYYY-MM-DD] [--json]  # session miner (read-only)
+node bin/harness.mjs lens-help                # lens-cases, lens-pr, lens-add, lens-approve, lens-run
 node bin/harness.mjs help | version
 ```
 

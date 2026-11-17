@@ -1,5 +1,6 @@
 // `$`-taking read helpers of the status band: worktree, project marker and surface check.
 // They live apart from register.mjs only to keep it small; `$` is always a parameter.
+import { isHomeDir } from "./lib/home-guard.mjs";
 import { isBandEnabled } from "./lib/marker.mjs";
 import { resolveWorktree } from "./lib/worktree.mjs";
 
@@ -15,6 +16,32 @@ export async function worktreeOf($, cwd) {
   const found = new Set();
   for (const p of asked) if (await $.fs.exists(p).catch(() => false)) found.add(p);
   return resolveWorktree(cwd, (p) => found.has(p));
+}
+
+/**
+ * True when `root` is the user's home directory, read from the four env values that name it.
+ * @param {any} $ @param {string} root
+ */
+export async function isHome($, root) {
+  return isHomeDir(root, {
+    home: await $.env.get("HOME").catch(() => undefined),
+    userProfile: await $.env.get("USERPROFILE").catch(() => undefined),
+    homeDrive: await $.env.get("HOMEDRIVE").catch(() => undefined),
+    homePath: await $.env.get("HOMEPATH").catch(() => undefined),
+  });
+}
+
+/** Registers `/aia-bar`; a failure is swallowed, the command is a convenience. @param {any} $ */
+export async function registerBarCommand($) {
+  try {
+    await $.command.register({
+      name: "aia-bar",
+      description: "Show or hide the aia-harness status band",
+      argumentHint: "[on|off]",
+    });
+  } catch {
+    // Registering the command is a convenience.
+  }
 }
 
 // shortcut: module-level state assumes ONE module instance per Claude Code process; if that

@@ -62,6 +62,7 @@ $ cd my-project && claude
 - [🧭 Status band (mod)](#-status-band-mod)
 - [🌳 Parallel & Autonomous Workflows](#-parallel--autonomous-workflows)
 - [🔒 Safety & Trust](#-safety--trust)
+- [♻️ Session-driven self-improvement](#️-session-driven-self-improvement)
 - [🔧 The Engine (CLI)](#-the-engine-cli)
 - [🧰 Development & Contributing](#-development--contributing)
 - [🙏 Credits & Acknowledgments](#-credits--acknowledgments)
@@ -225,6 +226,8 @@ All commands are namespaced `/aia-harness:<name>` and take an optional `[path]` 
 | **`revise-agent-routing`** `[path]` | Audits `.claude/agents/*.md` frontmatter descriptions against the routing-description standard and fixes them in place; cross-references each agent against the project's CLAUDE.md `## Workflow & Agents` table (or free-text mentions), fixing stale rows and flagging orphaned agents. Works on any existing project, not just one aia-harness scaffolded. |
 | **`check-consistency`** `[path]` | Whole-harness consistency audit: a deterministic pass resolves every cross-reference between skills, agents, rules, commands, hooks and every `CLAUDE.md` (root and nested), flagging references that point at nothing and hook scripts never wired in `settings.json`; parallel `sonnet` subagents then judge the ambiguous references and whether each artifact's content still fits the project's real stack. Consolidates one approval plan, applies approved fixes via parallel subagents, re-verifies deterministically. |
 | **`condense-harness-prompts`** `[path]` | Validates/auto-fixes artifact frontmatter, then semantically condenses your `.claude/` markdown via parallel Opus subagents behind a deterministic safety gate. |
+| **`retro`** `[path] [--since=YYYY-MM-DD]` | Session retrospective: mines past Claude Code transcripts for repeated friction, proposes harness fixes, and records each decision in the ledger. Applies a fix only after you approve it; writes nothing to the transcripts. |
+| **`lens-check`** `[path] [add\|run] [--candidate=worktree\|<ref>]` | Optional replay check of a review-lens edit: `add` stores approved review cases; `run` replays them with the base and the candidate lenses within a budget you give, then reports the difference. Advisory only; never touches your working tree, index or branch. |
 | **`audit-prompts`** `[path]` | Prompt-fit audit: runs the `prompt-audit` subcommand of Claude Code's bundled `claude-api` skill in a subagent, against the models the project pins in `.claude/settings.json`. Scans `CLAUDE.md` files, rules, skills, agents and commands for text written for older Claude models (shouting emphasis, step-by-step scripts, scaffolds that an API feature has replaced, stale examples, instruction files that contradict each other), then returns a report plus a diff and writes nothing until you approve. Can take ten minutes or more and uses real tokens. Vendored ECC/ag-kit copies and the graphify skill are skipped. `check-consistency`, `condense-harness-prompts` and `revise-agent-routing` offer it as their last step. Needs the `claude-api` skill of a recent Claude Code; stops cleanly when it is absent. |
 | **`help`** | Prints the full command reference plus an *"I want to…"* decision guide mapping intent → command. |
 
@@ -454,6 +457,26 @@ Safety isn't a feature here — it's the contract. These invariants are non-nego
 
 ---
 
+## ♻️ Session-driven self-improvement
+
+The harness learns from how you actually work with it.
+
+- **`Self-improvement` section.** `init` scaffolds it into the generated root `CLAUDE.md`. It tells Claude to check the proposal ledger first, then propose a harness fix when a friction repeats, and to record your answer.
+- **Proposal ledger.** `.claude/harness-proposals.md` holds one line per decision, including the reason, also for `Do not apply`. Claude does not propose a refused fix again. `ref` takes `#n`, a commit hash or a URL, and `date` is the local date.
+- **`/aia-harness:retro`.** Mines this project's Claude Code sessions (`sessions-scan`) for repeated friction and proposes fixes. It applies a fix only after you approve it.
+- **`/aia-harness:lens-check`.** Optional. Replays known review-lens gaps with the old and the new lens before you keep a lens edit. It needs a budget you give, and it is advisory.
+  - **Billing.** If `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, or a provider variable (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, when truthy) is set, `lens-run` stops with exit code 5 (`api-key-billing`) until you pass `--billing=api` (bill that credential or provider) or `--billing=subscription` (run the trials without it, using your Claude login). `--estimate` lists the names in `credentialEnv`.
+  - **Budget.** The budget is an estimate. With a subscription it limits plan usage. With an API key it is real money, and the total can pass the budget a little. `spentUsd` counts live spend only. Reused records go in `reusedUsd` and never count against the budget. A trial whose session started with unknown cost is charged the per-trial cap. The reuse key includes the plugin version and the review prompt, so an upgrade re-runs trials.
+  - **Trial scope.** Each trial runs in a pruned workspace: the lens files, the `.claude/` files the lens cites, and `review.contextGlobs`. It also keeps every harness file the candidate changed, in both arms. It has no project hooks, plugins or MCP servers, and only the tools in `runner.tools`. Skills stay off unless a kept file is a skill or command.
+  - **Config.** `review.contextGlobs` (default: `CLAUDE.md` and `.claude/CLAUDE.md`) and `runner.tools` (default: `Read, Grep, Glob, Bash, Write, Agent`) in `.claude/evals/lens.json`. `limits` values must be numbers above 0; `trialWallSec` and `setupTimeoutSec` are at most 2147483; `trialMaxTurns` is an integer.
+  - **No lens file.** If no file matches `review.lensGlobs`, `lens-run` exits 1 (`lens-not-found`) before any spend.
+
+**Privacy.** The miner reads local transcripts only, redacts secrets, writes nothing to the repository and sends nothing anywhere.
+
+**Plugin-provided files.** A fix to a file the plugin provides stays in your project as a recorded local fix. It is never sent upstream.
+
+---
+
 ## 🔧 The Engine (CLI)
 
 The deterministic core the commands wrap is also a standalone CLI — handy for scripting and CI:
@@ -463,6 +486,8 @@ aia-harness scan  [dir] [--json]    # diagnose → ProjectProfile
 aia-harness plan  [dir] [--json]    # ProjectProfile → HarnessPlan (proposed artifacts)
 aia-harness apply [dir] [--yes]     # write the plan (dry-run unless --yes)
 aia-harness check [dir] [--json]    # verify required system dependencies
+aia-harness sessions-scan [dir] [--since=YYYY-MM-DD] [--json]   # session miner (read-only)
+aia-harness lens-help               # lens-cases, lens-pr, lens-add, lens-approve, lens-run
 ```
 
 `apply` is a **dry run unless `--yes`**. `settings.json`, `.mcp.json`, and `.worktreeinclude` always merge additively when they exist and differ — `--force` is what bypasses that. Merging is the **default** for everything else: anything that exists and differs with no safe merge path is left untouched and parked in `conflicts[]` for review. The merged `CLAUDE.md` sections replace in place instead of merging additively, so a section that exists and differs is parked in `conflicts[]` too rather than replaced.

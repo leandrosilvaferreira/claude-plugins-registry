@@ -5,6 +5,7 @@
  */
 import { renderRootClaudeMd, renderDomainClaudeMd, DOMAIN_LIMIT } from "../generate/claude-md.mjs";
 import { renderMemoryInstructions } from "../generate/memory.mjs";
+import { LEDGER_REL_PATH, LEDGER_TEMPLATE } from "../generate/self-improvement.mjs";
 
 /** @typedef {(a: any) => void} AddFn */
 
@@ -63,6 +64,19 @@ export function addClaudeMdArtifacts(add, profile, agentMetas) {
     contextCost: 0,
     defaultSelected: true,
     content: "# Memory index\n\n",
+  });
+
+  // merge-lines: an existing ledger keeps every decision line; only a missing header line is added.
+  add({
+    id: "claude-md:proposal-ledger",
+    relPath: LEDGER_REL_PATH,
+    title: "Harness proposal ledger",
+    category: "claude-md",
+    rationale: "Records each self-improvement proposal and its answer (read on demand).",
+    contextCost: 0,
+    defaultSelected: true,
+    mergeStrategy: "merge-lines",
+    content: LEDGER_TEMPLATE,
   });
 
   for (const d of profile.architecture.domains.slice(0, DOMAIN_LIMIT)) {

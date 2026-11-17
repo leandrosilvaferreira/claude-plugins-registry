@@ -167,6 +167,22 @@ Usage:
   aia-harness version-check [--json]    Is this running copy the latest published
                     [--no-refresh]      version? Every slash command runs this
                                         first. Always exits 0 (fail-open).
+  aia-harness sessions-scan [dir] [--since=YYYY-MM-DD] [--json]
+                                        Mine Claude Code session transcripts for
+                                        harness friction (read-only).
+  aia-harness sessions-help             List the sessions-* subcommands.
+  aia-harness lens-cases [dir] [--since=YYYY-MM-DD] [--json]
+                                        List review-lens gap candidates (no model).
+  aia-harness lens-pr [dir] --pr=<n> [--json]
+                                        Read a pull request and its review comments.
+  aia-harness lens-add [dir] ...        Store a draft review-recall case.
+  aia-harness lens-approve [dir] --case=<id> [--json]
+                                        Approve a reviewed case.
+  aia-harness lens-run [dir] --budget=<usd> [--candidate=worktree|<ref>]
+                    [--estimate] [--json]
+                                        Replay the cases with base and candidate
+                                        lenses (advisory; real tokens).
+  aia-harness lens-help                 List the lens-* subcommands.
   aia-harness help | version
 
 Apply is a dry run unless --yes is given. Merging into an existing harness is
@@ -200,8 +216,11 @@ export function renderApplyResult(res, dryRun) {
     if (p.endsWith("(conflict — pending review)")) continue;
     lines.push(`  skipped: ${p}`);
   }
-  for (const c of res.conflicts)
+  for (const c of res.conflicts) {
     lines.push(`  CONFLICT: ${c.relPath} — pending review at ${c.pendingPath}`);
+    if (c.localFix)
+      lines.push(`  local fix (${c.localFix.date}, ${c.localFix.signature}): ${c.localFix.reason}`);
+  }
   for (const e of res.errors) lines.push(`  ERROR: ${e.path} — ${e.error}`);
   for (const n of res.notes ?? []) lines.push(`  NOTE: ${n}`);
   // `res.skipped.length` still includes every conflict, so subtract it here
