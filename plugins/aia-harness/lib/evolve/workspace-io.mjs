@@ -29,6 +29,8 @@ export { NEVER_EXPORTED, isHarnessPath };
  * @property {(p: string) => boolean} isFile
  */
 
+const REMOVE_TIMEOUT_MS = 5_000;
+
 /**
  * Cleanup only runs after the process tree is dead. A final failure leaves the directory.
  * @param {string} dir
@@ -36,11 +38,17 @@ export { NEVER_EXPORTED, isHarnessPath };
  * @returns {string | null} error message, or null when removed
  */
 export function removeDir(dir, fs) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    return null;
-  } catch (e) {
-    return /** @type {Error} */ (e).message;
+  // Windows releases the files of a killed process late, with an error that the `maxRetries`
+  // of rmSync does not always retry. Synchronous: the interrupt guard runs it before exit.
+  const deadline = Date.now() + REMOVE_TIMEOUT_MS;
+  for (;;) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return null;
+    } catch (e) {
+      if (Date.now() >= deadline) return /** @type {Error} */ (e).message;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
   }
 }
 
@@ -84,6 +92,9 @@ export async function createTemplate({ git, base, srcRoot, exam, deps }) {
     git.exportPaths({ ref: base, prefix: dir, removePaths: NEVER_EXPORTED });
     for (const args of [
       ["-c", "init.defaultBranch=main", "init", "-q"],
+      // A commit starts `git maintenance` in the background: it changes `.git/objects` while
+      // createTrial copies the template, and cpSync then fails with ENOENT. Trials inherit this.
+      ["config", "maintenance.auto", "false"],
       ["add", "-A"],
       ["commit", "-q", "--no-verify", "--allow-empty", "-m", "base"],
     ]) {

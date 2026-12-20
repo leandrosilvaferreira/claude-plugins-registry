@@ -207,7 +207,7 @@ Ask (`AskUserQuestion`): "Add `<name>` to the CLAUDE.md routing table?"
     ## Workflow & Agents
 
     For every non-trivial implementation: invoke `superpowers:subagent-driven-development`.
-    When dispatching subagents, you MUST use the matching specialist agent from the table below — never the generic agent when a specialist is listed. Cross-reference the task type with the "When to use" column and pass the exact name as `subagent_type`.
+    When dispatching subagents, use the matching specialist agent from the table below, not the generic agent. Cross-reference the task type with the "When to use" column and pass the exact name as `subagent_type`.
 
     | Agent | When to use |
     |---|---|

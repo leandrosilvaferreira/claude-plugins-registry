@@ -212,7 +212,7 @@ export function checkEnumField(hso, field, allowed) {
 /**
  * Standard-output-only validator: used for hooks whose output is just the
  * common fields with no hookSpecificOutput (SessionEnd, PreCompact,
- * StopFailure, PostCompact, TeammateIdle, TaskCreated, TaskCompleted,
+ * StopFailure, Interrupt, PostCompact, TeammateIdle, TaskCreated, TaskCompleted,
  * ConfigChange, WorktreeRemove, InstructionsLoaded).
  *
  * Exit 0 or 2 are valid.

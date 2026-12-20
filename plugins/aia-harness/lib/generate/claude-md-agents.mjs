@@ -188,7 +188,7 @@ Skip it — implement inline — for typo/copy fixes, single-function edits, con
 
 Plans and review cadence follow **Lean delivery** (above): the plan specifies, the task gate is its scoped tests, and review runs once per finished issue.
 
-When dispatching subagents, you MUST use the matching specialist agent from the table below — never the generic agent when a specialist is listed. Cross-reference the task type with the "When to use" column and pass the exact name as \`subagent_type\`.
+When dispatching subagents, use the matching specialist agent from the table below, not the generic agent. Cross-reference the task type with the "When to use" column and pass the exact name as \`subagent_type\`.
 
 Model dispatch: the \`model\` you pass on the call wins over the agent's frontmatter \`model\`, and the agent's frontmatter \`effort\` applies either way — the Agent tool takes no effort parameter. A generic dispatch or a project/user agent with no \`model\` on the call or in frontmatter is force-set to \`sonnet\` by a PreToolUse hook, so it never silently inherits this session's model — except namespaced plugin agents (\`plugin:name\`), left unrewritten since their frontmatter isn't reliably hook-resolvable. Pass \`model\` explicitly on every dispatch, cheapest tier that fits: \`haiku\` for search, docs, config and mechanical edits with a complete spec; \`sonnet\` for implementation, tests, review and debugging; \`opus\` for planning, cross-domain orchestration and the final review of a money, security or irreversible change — never as an implementer.
 

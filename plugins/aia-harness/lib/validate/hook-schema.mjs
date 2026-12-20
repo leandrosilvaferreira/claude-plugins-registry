@@ -1,5 +1,5 @@
 /**
- * Schema validators for ALL Claude Code hook output types — the full 33
+ * Schema validators for ALL Claude Code hook output types — the full 35
  * event types enumerated by the official SDK's HOOK_EVENTS constant
  * (@anthropic-ai/claude-agent-sdk), not just the ~14 this harness currently
  * ships hooks for. Unused-today event types are validated too, so a future
@@ -12,7 +12,7 @@
  * TypeScript declarations (sdk.d.ts: SyncHookJSONOutput, HookInput,
  * per-event *HookSpecificOutput types) — see hook-schema-sdk-typecheck.mjs
  * for the compile-time tripwires that keep this file honest, and CLAUDE.md's
- * "Hook output schema compliance" section for the full 33-event reference
+ * "Hook output schema compliance" section for the full 35-event reference
  * table (event name -> SDK HookInput / HookSpecificOutput type names).
  * Also derived from:
  *   https://code.claude.com/docs/en/hooks
@@ -24,9 +24,10 @@
  *   2  = blocking error (effect varies per hook — see each validator)
  *
  * This is a barrel module: implementations live in hook-schema-core.mjs
- * (event types this harness currently ships hooks for) and
- * hook-schema-extra.mjs (the remaining event types, validated for future
- * use). Import from here, not the two implementation files, so the public
+ * (event types this harness currently ships hooks for), hook-schema-extra.mjs
+ * (the remaining event types, validated for future use) and
+ * hook-schema-standard.mjs (event types with standard output only).
+ * Import from here, not the implementation files, so the public
  * surface stays a single stable path regardless of internal file layout.
  *
  * @module validate/hook-schema
@@ -58,7 +59,14 @@ export {
   validateFileChangedOutput,
   validateMessageDisplayOutput,
   validatePermissionDeniedOutput,
+  validatePreModelSwitchOutput,
+  validatePreSkillShellCommandOutput,
+  validatePostModelSwitchOutput,
+} from "./hook-schema-extra.mjs";
+
+export {
   validateStopFailureOutput,
+  validateInterruptOutput,
   validatePostCompactOutput,
   validateTeammateIdleOutput,
   validateTaskCreatedOutput,
@@ -66,7 +74,5 @@ export {
   validateConfigChangeOutput,
   validateWorktreeRemoveOutput,
   validateInstructionsLoadedOutput,
-  validatePreModelSwitchOutput,
-  validatePostModelSwitchOutput,
   validateDirectoryAddedOutput,
-} from "./hook-schema-extra.mjs";
+} from "./hook-schema-standard.mjs";

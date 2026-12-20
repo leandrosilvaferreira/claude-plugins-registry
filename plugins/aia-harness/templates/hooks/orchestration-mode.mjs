@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * UserPromptSubmit hook that injects a standing "orchestration mode"
- * directive on every prompt: run the session as orchestrator, delegate
- * exploration/implementation to subagents, set `model` explicitly per
- * dispatch, and parallelize independent work. Delivered as a hook rather
+ * directive on every prompt: delegate work that splits into separable pieces,
+ * do small or coupled work directly, set `model` explicitly per dispatch, and
+ * parallelize independent work. Delivered as a hook rather
  * than CLAUDE.md content because CLAUDE.md loses attention over a long
  * session — re-injecting it on every turn keeps the directive live
  * regardless of session length or context compaction.
@@ -34,12 +34,13 @@ import { parseHookEvent, readStdinRaw } from "./hook-io.mjs";
 // recursive delegation storm.
 if (process.env.CLAUDE_INVOKED_BY) process.exit(0);
 
-const ORCHESTRATION_CONTEXT = `ORCHESTRATION MODE — MANDATORY
+const ORCHESTRATION_CONTEXT = `DELEGATION GUIDE
 
-Run this session as orchestrator: plan, decompose, sequence, delegate, adjudicate, answer.
-Delegate exploration and implementation to specialist subagents (Agent tool).
-Work inline only when delegating costs more than the work itself: trivial single-file
-edits, one-line answers, and the final synthesis of subagent reports.
+Delegate to a specialist subagent (Agent tool) when the work splits into separable pieces
+large enough to repay the subagent's start-up reading: independent research paths, broad
+exploration that would flood this context, components with clean interfaces.
+Work directly on small or tightly coupled tasks. Give each subagent a narrow brief and ask
+for a compact result.
 
 Set \`model\` explicitly on every dispatch: it wins over the agent's frontmatter \`model\`,
 and the agent's \`effort:\` frontmatter applies either way. A project agent or generic dispatch

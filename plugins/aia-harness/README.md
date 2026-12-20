@@ -77,7 +77,7 @@ $ cd my-project && claude
 
 |   | |
 |---|---|
-| 👥 **A team, not one agent** | Each session runs an **orchestrator** that plans with you, then delegates to domain specialists — stack reviewers, build-resolvers, database, devops, QA, security, debugger — each loading only the skills and path-scoped rules its slice needs. **Spec-first:** plan → review → implement to your architecture. |
+| 👥 **A team, not one agent** | Each session plans with you and delegates separable work to domain specialists — stack reviewers, build-resolvers, database, devops, QA, security, debugger — each loading only the skills and path-scoped rules its slice needs. **Spec-first:** plan → review → implement to your architecture. |
 | 🎯 **Stack-aware, not boilerplate** | First-class detection for JS/TS, PHP, Java (Spring Boot **vs** Quarkus), Python, Go, and more. Every artifact adapts to what it finds — the right rules, the right reviewer agents, the right canonical commands. |
 | 🛡️ **Safe by design** | **Diagnose → approve → apply.** A diff before every overwrite, secrets only as `${ENV}` placeholders, `*.local.*` gitignored. You sign off on each change; nothing is silent. |
 | 🧱 **A whole harness, not a snippet** | Hooks, agents, skills, rules, least-privilege permissions, strategic MCP servers, worktrees, and layered memory — generated as one coherent system in a single pass. |
@@ -91,7 +91,7 @@ $ cd my-project && claude
 
 Once the harness is in place, a session stops behaving like one generalist assistant — it runs like a **team**.
 
-**An orchestrator leads; specialists do the work.** A lead agent (`orchestrator` + `project-planner`) decomposes the task and delegates each slice to the right domain expert — stack-specific **reviewers** and **build-resolvers**, a **database-architect**, **devops-engineer**, **qa-automation-engineer**, **security-auditor**, **debugger**, frontend/backend specialists, and more — each pulling in only the **skills** and path-scoped **rules** its slice of the work actually needs. Specialist depth on every part of a task, instead of one context juggling all of it.
+**An orchestrator leads; specialists do the work.** A lead agent (`orchestrator` + `project-planner`) decomposes the task and delegates each separable slice to the right domain expert — stack-specific **reviewers** and **build-resolvers**, a **database-architect**, **devops-engineer**, **qa-automation-engineer**, **security-auditor**, **debugger**, frontend/backend specialists, and more — each pulling in only the **skills** and path-scoped **rules** its slice of the work actually needs. Specialist depth on every part of a task, instead of one context juggling all of it.
 
 **It works spec-first — not prompt-and-pray.** The flow the harness encodes is deliberate:
 
@@ -293,7 +293,7 @@ One `init` produces a coherent, least-privilege harness — **not a pile of defa
 
 **Stack-conditional** (PHP): `phpstan-on-edit` (`PostToolUse`) runs PHPStan on the edited file and feeds findings back so Claude fixes them.
 
-> Every hook ships with unit tests asserting its output validates against the matching Claude Code event schema across **all 30 hook types** in the official SDK's `HOOK_EVENTS` set — exit codes, `hookSpecificOutput`, the lot — cross-checked at compile time against `@anthropic-ai/claude-agent-sdk`'s real TypeScript declarations.
+> Every hook ships with unit tests asserting its output validates against the matching Claude Code event schema across **all 35 hook types** in the official SDK's `HOOK_EVENTS` set — exit codes, `hookSpecificOutput`, the lot — cross-checked at compile time against `@anthropic-ai/claude-agent-sdk`'s real TypeScript declarations.
 
 </details>
 

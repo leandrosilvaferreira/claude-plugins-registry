@@ -18,7 +18,7 @@ Condenses the Claude Code harness `.md` files (`.claude/`) with **caveman full +
 
 ---
 
-## MANDATORY workflow
+## Workflow
 
 ### 1. Ask scope — `AskUserQuestion`
 
@@ -69,7 +69,7 @@ For each enumerated file, derive the type from the path and record it internally
 
 Record `{ path, type, best_practices_path }` per file. Use it when composing each subagent's prompt in step 4.
 
-### 3. Todo list — MANDATORY (2+ files)
+### 3. Todo list (2+ files)
 
 `TodoWrite` one item per enumerated file. Mark complete as each subagent returns.
 
@@ -143,7 +143,7 @@ You are a Claude Code harness prompt compressor. Compress the file below in CAVE
 FILE: <absolute-path>
 ARTIFACT TYPE: <artifact-type>
 
-STEP 0 — MANDATORY: Read the best-practices file for this artifact type:
+STEP 0: Read the best-practices file for this artifact type first. It lists what must survive compression:
   <best-practices-path>
 
 Apply the invariants and type-specific compression rules in it BEFORE and DURING compression. In particular:

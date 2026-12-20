@@ -200,3 +200,10 @@ export const POST_MODEL_SWITCH_SHAPE = {
   hookEventName: "PostModelSwitch",
   additionalContext: "",
 };
+
+/** @type {Extract<HookSpecificOutput, { hookEventName: "PreSkillShellCommand" }>} */
+export const PRE_SKILL_SHELL_COMMAND_SHAPE = {
+  hookEventName: "PreSkillShellCommand",
+  permissionDecision: "deny",
+  permissionDecisionReason: "",
+};

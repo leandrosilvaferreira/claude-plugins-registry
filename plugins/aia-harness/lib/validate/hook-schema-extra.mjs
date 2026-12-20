@@ -1,6 +1,6 @@
 /**
  * Validators for hook event types not currently shipped by any harness hook
- * — the remainder of the SDK's 30-entry HOOK_EVENTS constant, validated
+ * — the remainder of the SDK's HOOK_EVENTS constant, validated
  * anyway so a future hook targeting one starts with a ready, schema-correct
  * validator. Re-exported from hook-schema.mjs, the public entry point —
  * import from there, not this file directly.
@@ -12,7 +12,6 @@
 
 import {
   validateCommonFields,
-  validateStandardOutput,
   checkHookSpecificOutput,
   checkStringArrayField,
   checkBooleanField,
@@ -236,86 +235,37 @@ export function validatePreModelSwitchOutput(stdout, exitCode) {
 }
 
 /**
+ * Validates PreSkillShellCommand hook output. Fires before an inline shell command of a
+ * skill or command runs at load. "allow" adds nothing; deny, ask and defer all refuse it.
+ * The SDK also declares updatedInput, but never applies it: any value refuses the command.
+ * hookSpecificOutput: { hookEventName: "PreSkillShellCommand",
+ *   permissionDecision?: "allow"|"deny"|"ask"|"defer", permissionDecisionReason?: string }
+ * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
+ */
+export function validatePreSkillShellCommandOutput(stdout, exitCode) {
+  const r = parseStdout(stdout, exitCode);
+  if (!r.ok) return r.result;
+  const { obj } = r;
+  /** @type {string[]} */
+  const errors = [];
+  if ("hookSpecificOutput" in obj) {
+    const hso = obj.hookSpecificOutput;
+    errors.push(
+      ...checkHookSpecificOutput(hso, "PreSkillShellCommand", ["permissionDecisionReason"]),
+    );
+    if (typeof hso === "object" && !Array.isArray(hso) && hso !== null) {
+      errors.push(
+        ...checkEnumField(hso, "permissionDecision", new Set(["allow", "deny", "ask", "defer"])),
+      );
+    }
+  }
+  errors.push(...validateCommonFields(obj));
+  return { valid: errors.length === 0, errors };
+}
+
+/**
  * Validates PostModelSwitch hook output. Fires after a model switch;
  * additionalContext reaches the model with the next request.
  * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
  */
 export const validatePostModelSwitchOutput = makeContextValidator("PostModelSwitch");
-
-// ---------------------------------------------------------------------------
-// Standard-output-only event types (no hookSpecificOutput in the SDK schema)
-// ---------------------------------------------------------------------------
-
-/**
- * Validates StopFailure hook output. Fires when the Stop turn itself errors.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateStopFailureOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates PostCompact hook output. Fires after context compaction completes.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validatePostCompactOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates TeammateIdle hook output. Fires when a teammate session becomes idle.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateTeammateIdleOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates TaskCreated hook output. Fires when a background task is created.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateTaskCreatedOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates TaskCompleted hook output. Fires when a background task completes.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateTaskCompletedOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates ConfigChange hook output. Fires when settings/skills config
- * changes on disk (user, project, local, policy, or skills source).
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateConfigChangeOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates WorktreeRemove hook output. Fires after a worktree is removed.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateWorktreeRemoveOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates InstructionsLoaded hook output. Fires when a CLAUDE.md/memory
- * file is loaded (session start, nested traversal, glob match, include, compact).
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateInstructionsLoadedOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}
-
-/**
- * Validates DirectoryAdded hook output. Fires when a working-directory root is added.
- * @param {string} stdout @param {number} exitCode @returns {ValidationResult}
- */
-export function validateDirectoryAddedOutput(stdout, exitCode) {
-  return validateStandardOutput(stdout, exitCode);
-}

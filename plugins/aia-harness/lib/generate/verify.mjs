@@ -76,8 +76,21 @@ const binDir = path.dirname(process.execPath);
 const env = Object.assign({}, process.env, { PATH: binDir + path.delimiter + (process.env.PATH || "") });
 
 const execDir = (event && typeof event.cwd === "string" && event.cwd) || projectDir;
+
+// True when a package bin is installed in execDir or a parent (hoisted workspaces).
+function hasLocalBin(name) {
+  for (let dir = path.resolve(execDir); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "node_modules", ".bin", name))) return true;
+    if (dir === path.dirname(dir)) return false;
+  }
+}
+
 const failures = [];
 for (const entry of COMMANDS) {
+  // npx downloads a package that is not installed ("tsc" is an unrelated one): that is
+  // infra, not a failure, so skip the command.
+  const npx = /^npx ([^ -][^ ]*)/.exec(entry.cmd);
+  if (npx && !hasLocalBin(npx[1].split("/").pop())) continue;
   try {
     execSync(entry.cmd, { cwd: execDir, env: env, timeout: 120000, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   } catch (err) {
