@@ -29,6 +29,7 @@ type Setup = {
   env?: Record<string, string>;
   surfaces?: string[];
   branch?: string;
+  markFile?: string;
 };
 
 // Fakes the world under the plugin; returns what the plugin asked of it.
@@ -45,6 +46,7 @@ function world(
     env = {},
     surfaces = ["terminal"],
     branch = "feat/x",
+    markFile,
   }: Setup = {},
 ) {
   const clock = mock.clock(on, { now: 1000 });
@@ -79,7 +81,8 @@ function world(
   );
   on("session.cwd", () => ({ value: cwd }));
   on("session.surfaces", () => ({ value: surfaces as never }));
-  const isSettings = (p: string) => p.endsWith("/.claude/settings.json");
+  const isSettings = (p: string) =>
+    markFile ? p === markFile : p.endsWith("/.claude/settings.json");
   on("fs.stat", ($: any, e: any) =>
     marked && isSettings(e.path)
       ? { value: { kind: "file", size: 1, mtimeMs: 5, isLink: false } }
@@ -101,7 +104,8 @@ function world(
   on("process.run", ($: any, e: any) => {
     ran.push(e.argv);
     cwds.push(e.init?.cwd);
-    if (e.argv[0] === "git") return { value: { exitCode: 0, stdout: `${curBranch}\n`, stderr: "" } };
+    if (e.argv[0] === "git")
+      return { value: { exitCode: 0, stdout: `${curBranch}\n`, stderr: "" } };
     return pr
       ? { value: { exitCode: 0, stdout: prJson(prNumber), stderr: "" } }
       : { value: { exitCode: 1, stdout: "", stderr: "none" } };
@@ -451,6 +455,14 @@ test("Remove worktree needs a second click and shows its own armed label", async
   expect(await label(ui, "btn-remove-worktree")).toBe("[Remove worktree?]");
   await ui.press({ key: "btn-remove-worktree" });
   expect(w.commands).toEqual(["pm:worktree-remove"]);
+  await ui.unmount();
+});
+
+test("a worktree reads the main checkout's settings.local.json, which git never copies", async ($, on) => {
+  world(on, { cwd: WT, markFile: `${ROOT}/.claude/settings.local.json` });
+  await start($, WT);
+  const ui = await mount($);
+  expect(await ui.find({ key: "close" })).toBeDefined();
   await ui.unmount();
 });
 

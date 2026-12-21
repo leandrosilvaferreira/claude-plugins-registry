@@ -105,7 +105,9 @@ async function refresh($, dir) {
   const root = wt ? wt.root : cwd;
   lastRoot = root;
   // The home directory is never a project: its .claude/settings.json is the user's own.
-  const m = (await isHome($, root)) ? { enabled: false, pmFiles: [] } : await marker($, root);
+  const m = (await isHome($, root))
+    ? { enabled: false, pmFiles: [] }
+    : await marker($, root, wt?.realRoot);
   if (!m.enabled) {
     cancelConfirmTimer();
     if (JSON.stringify(await load($)) !== JSON.stringify(EMPTY)) {

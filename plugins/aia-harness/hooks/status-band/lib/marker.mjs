@@ -16,12 +16,11 @@ function pluginsOf(text) {
 
 /**
  * Decides whether the status band is enabled for a project.
- * @param {string | undefined} settingsText Raw text of `<project>/.claude/settings.json`.
- * @param {string | undefined} [localText] Raw text of `<project>/.claude/settings.local.json`; its keys override the shared file.
+ * @param {...(string | undefined)} texts Raw settings texts, lowest precedence first: a later file's keys override an earlier one's.
  * @returns {boolean} True when the merged `enabledPlugins` has an `aia-harness@*` key set to `true`.
  */
-export function isBandEnabled(settingsText, localText) {
-  const merged = { ...pluginsOf(settingsText), ...pluginsOf(localText) };
+export function isBandEnabled(...texts) {
+  const merged = Object.assign({}, ...texts.map(pluginsOf));
   return Object.entries(merged).some(
     ([key, value]) => key.startsWith("aia-harness@") && value === true,
   );

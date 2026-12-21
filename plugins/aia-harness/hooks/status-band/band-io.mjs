@@ -63,23 +63,27 @@ export async function drawing($) {
 }
 
 /**
- * Marker result per project root, valid while settings.json and settings.local.json keep their mtimes.
+ * Marker result per project root, valid while its settings files keep their mtimes.
  * @param {any} $ @param {string} root
+ * @param {string} [mainRoot] Main checkout of a linked worktree. Its settings.local.json is
+ *   gitignored, so the worktree has no copy; it is read between the worktree's two files.
  */
-export async function marker($, root) {
-  const file = `${root}/.claude/settings.json`;
-  const localFile = `${root}/.claude/settings.local.json`;
+export async function marker($, root, mainRoot) {
+  const files = [
+    `${root}/.claude/settings.json`,
+    ...(mainRoot ? [`${mainRoot}/.claude/settings.local.json`] : []),
+    `${root}/.claude/settings.local.json`,
+  ];
   const mtimeOf = (/** @type {string} */ f) =>
     $.fs.stat(f).then(
       (/** @type {any} */ st) => st.mtimeMs,
       () => -1,
     );
-  const mtime = `${await mtimeOf(file)}:${await mtimeOf(localFile)}`;
+  const mtime = (await Promise.all(files.map(mtimeOf))).join(":");
   const hit = markers.get(root);
   if (hit && hit.mtime === mtime) return hit;
   const enabled = isBandEnabled(
-    await $.fs.read(file).catch(() => undefined),
-    await $.fs.read(localFile).catch(() => undefined),
+    ...(await Promise.all(files.map((f) => $.fs.read(f).catch(() => undefined)))),
   );
   const entries = enabled ? await $.fs.list(`${root}/.claude/commands/pm`).catch(() => []) : [];
   const value = {
