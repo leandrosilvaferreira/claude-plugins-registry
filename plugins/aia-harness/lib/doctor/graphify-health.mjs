@@ -4,7 +4,7 @@
  * gathers the input. Node builtins only.
  * @module doctor/graphify-health
  */
-import { GRAPHIFY_MIN_VERSION } from "../data/tools-catalog.mjs";
+import { GRAPHIFY_MIN_VERSION, GRAPHIFY_UNSUPPORTED_EXTENSIONS } from "../data/tools-catalog.mjs";
 
 // Re-exported so callers keep one entry point; the gatherer lives in its own module.
 export { runGraphifyCheck } from "./graphify-gather.mjs";
@@ -30,6 +30,9 @@ export { runGraphifyCheck } from "./graphify-gather.mjs";
  * @property {string[]} [missingScripts] - graphify-*.mjs files absent from .claude/hooks
  * @property {boolean} [contextMode] - context-mode plugin is installed and not disabled
  * @property {boolean} [nudgeEnvSet] - CONTEXT_MODE_BASH_NUDGE_MIN_COMMAND_BYTES is set in some settings file
+ * @property {string[]} [trackedFiles] - git-tracked paths (omit when not a git repo)
+ * @property {string | null} [graphifyIgnore] - .graphifyignore text, null when absent
+ * @property {Record<string, unknown> | null} [projectEnv] - env of .claude/settings.json; omit to skip the env check
  * @property {{ graphify: number, grep: number } | null} usage
  */
 
@@ -239,6 +242,36 @@ export function buildGraphifyReport(input) {
       message: `Old graphify hook blocks can be removed from: ${cleanup.join(", ")}.`,
       fix: "apply --only=graphify-git-hooks",
     });
+  }
+
+  if (input.trackedFiles) {
+    const ignored = new Set((input.graphifyIgnore ?? "").split(/\r?\n/).map((l) => l.trim()));
+    const lower = input.trackedFiles.map((f) => f.toLowerCase());
+    const exts = GRAPHIFY_UNSUPPORTED_EXTENSIONS.filter(
+      (e) => lower.some((f) => f.endsWith(e)) && !ignored.has("*" + e),
+    );
+    if (exts.length > 0) {
+      add({
+        id: "unsupported-grammar-not-ignored",
+        severity: "warn",
+        message: `Tracked files with no graphify grammar (${exts.join(", ")}) are not in .graphifyignore; extraction can fail on them.`,
+        fix: `Add to .graphifyignore: ${exts.map((e) => "*" + e).join(", ")}`,
+      });
+    }
+  }
+  if (input.projectEnv !== undefined) {
+    const env = input.projectEnv ?? {};
+    const absent = ["GRAPHIFY_NO_BACKUP", "GRAPHIFY_VIZ_NODE_LIMIT"].filter(
+      (k) => env[k] === undefined,
+    );
+    if (absent.length > 0) {
+      add({
+        id: "graphify-env-missing",
+        severity: "warn",
+        message: `.claude/settings.json env lacks ${absent.join(", ")}.`,
+        fix: "/aia-harness:patch",
+      });
+    }
   }
 
   let usage = null;

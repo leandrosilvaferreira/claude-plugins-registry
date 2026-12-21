@@ -195,7 +195,11 @@ export function buildPlan(profile, ctx) {
     contextCost: 0,
     defaultSelected: true,
     mergeStrategy: "merge-settings",
-    content: renderSettings(profile, extraHooks, { strict, largeFiles }),
+    content: renderSettings(profile, extraHooks, {
+      strict,
+      largeFiles,
+      graphify: toolIds.includes("graphify"),
+    }),
   });
 
   const mcp = renderMcp(profile);

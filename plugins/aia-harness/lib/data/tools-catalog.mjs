@@ -14,7 +14,32 @@
 /** @typedef {import('../profile.mjs').ProjectProfile} ProjectProfile */
 
 /** Minimum graphifyy release: needs `hook-guard` and `extract --code-only --allow-dedup-shrink`. */
-export const GRAPHIFY_MIN_VERSION = "0.9.101";
+export const GRAPHIFY_MIN_VERSION = "0.9.132";
+
+/**
+ * Extensions graphify lists but the base install has no tree-sitter grammar for:
+ * one failing file stops manifest.json from saving and breaks incremental builds.
+ * @type {readonly string[]}
+ */
+export const GRAPHIFY_UNSUPPORTED_EXTENSIONS = Object.freeze([
+  ".sql",
+  ".tf",
+  ".tfvars",
+  ".hcl",
+  ".r",
+  ".erl",
+  ".hrl",
+  ".lisp",
+  ".cl",
+  ".lsp",
+  ".asd",
+  ".ml",
+  ".mli",
+  ".robot",
+  ".resource",
+  ".sol",
+  ".xaml",
+]);
 
 /**
  * @typedef {Object} ToolHook

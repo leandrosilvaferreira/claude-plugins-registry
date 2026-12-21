@@ -273,6 +273,7 @@ export function addToolArtifacts(add, toolsRoot, toolIds, profile, planGitignore
           "SessionStart/SubagentStart: injects the query-the-graph-first rule",
         "graphify-build-runner.mjs": "Detached incremental graph build (AST-only, no API key)",
         "graphify-spawn.mjs": "Helper: spawns the build runner detached",
+        "graphify-lock.mjs": "Helper: build lock and safe stop of the running build",
         "graphify-rebuild.mjs":
           "Git-hook entry point: rebuilds the graph after commit/checkout/merge/rewrite",
       };

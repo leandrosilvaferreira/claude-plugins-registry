@@ -36,8 +36,8 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [, , rootDirArg, worktreeDirArg, statePathArg] = process.argv;
 if (!rootDirArg || !worktreeDirArg) {
@@ -98,11 +98,11 @@ let installSpawned = false;
  * above) — this is the backstop for anything that escapes a block's own
  * try/catch entirely.
  * @param {string} label
- * @param {() => void} fn
+ * @param {() => void | Promise<void>} fn
  */
-function guardBlock(label, fn) {
+async function guardBlock(label, fn) {
   try {
-    fn();
+    await fn();
   } catch (err) {
     failed = true;
     process.stderr.write(
@@ -436,60 +436,26 @@ guardBlock(".docker", () => {
   }
 });
 
-// graphify-out: isolated copy of the knowledge graph, if the root has already
-// built one. graph.json/manifest.json store only repo-relative paths (no
-// absolute-path entries), so the copy itself carries no wrong-location
-// baggage the way an undereferenced node_modules/.bin symlink would — but
-// per-file mtimes in manifest.json were recorded against root's files, while
-// `git worktree add`/this copy stamp fresh mtimes on the worktree's own
-// files, so every file looks "changed" by mtime alone. `graphify extract . --code-only --allow-dedup-shrink`
-// reconciles this via each file's stored content hash (unaffected by mtime)
-// and self-heals — backgrounded so this hook doesn't block the session on a
-// full graph pass. Skipped entirely when root has no graphify-out yet.
-// Inlined (not imported) from graphify-spawn.mjs: this hook ships without the tools dir.
-function graphifyEnv() {
-  /** @type {NodeJS.ProcessEnv} */
-  const env = { ...process.env, PYTHONHASHSEED: "0" };
-  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
-  const dirs = [path.join(os.homedir(), ".local", "bin")];
-  if (process.platform === "win32") {
-    if (env.APPDATA) dirs.push(path.join(env.APPDATA, "uv", "bin"));
-    if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, "uv", "bin"));
-  }
-  env[key] = [...dirs, env[key] ?? ""].join(path.delimiter);
-  return env;
-}
-
-guardBlock("graphify-out", () => {
-  const rootGraphifyOut = path.join(cwd, "graphify-out");
-  const wtGraphifyOut = path.join(dir, "graphify-out");
-  if (fs.existsSync(rootGraphifyOut) && !fs.existsSync(wtGraphifyOut)) {
-    try {
-      copyDereferencedAtomic(rootGraphifyOut, wtGraphifyOut);
-      // shell:true is scoped to Windows only, same reasoning as the npm/pnpm/
-      // yarn/bun install fallback above — graphify's binary resolution on
-      // Windows is not guaranteed shim-free, and shell:true costs nothing when
-      // it isn't needed.
-      const child = spawn("graphify", ["extract", ".", "--code-only", "--allow-dedup-shrink"], {
-        cwd: dir,
-        stdio: "ignore",
-        detached: true,
-        windowsHide: true,
-        shell: process.platform === "win32",
-        env: graphifyEnv(),
-      });
-      child.on("error", (err) => {
-        process.stderr.write(
-          `worktree-seed: WARNING — background graphify extract failed to start: ${err.message}\n`,
-        );
-      });
-      child.unref();
-    } catch (err) {
-      failed = true;
-      process.stderr.write(
-        `worktree-seed: WARNING — graphify-out copy failed: ${err instanceof Error ? err.message : String(err)}\n`,
-      );
+// graphify-out: seed the worktree with a copy of the root's graph, then start a
+// background incremental build through the shared graphify-spawn.mjs library
+// (lock, staleness, per-HEAD give-up). graphify-spawn.mjs ships next to this
+// hook only where the graphify tool is installed; without it this block does
+// nothing. Loaded by computed path so tsc and projects without graphify never
+// see a static import.
+await guardBlock("graphify-out", async () => {
+  const hooksDir = path.dirname(fileURLToPath(import.meta.url));
+  const spawnLib = path.join(hooksDir, "graphify-spawn.mjs");
+  if (!fs.existsSync(spawnLib)) return;
+  try {
+    const lib = await import(pathToFileURL(spawnLib).href);
+    if (lib.seedGraphifyOut(cwd, dir)) {
+      lib.startBuild(dir, path.join(hooksDir, "graphify-build-runner.mjs"));
     }
+  } catch (err) {
+    failed = true;
+    process.stderr.write(
+      `worktree-seed: WARNING — graphify-out seed failed: ${err instanceof Error ? err.message : String(err)}\n`,
+    );
   }
 });
 

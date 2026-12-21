@@ -70,7 +70,7 @@ What the background seeder copies, each skipped if already present:
 
 - `node_modules` — copied with every symlink dereferenced (never symlinked: `.bin/*` pointing back at the root's copy yields two module instances in one process). No root `node_modules` → background `npm`/`pnpm`/`yarn`/`bun install` per lockfile.
 - `.husky/_` — Husky's generated shim, otherwise `pre-commit`/`pre-push` are silently skipped in the worktree.
-- `.docker`, `graphify-out` (plus a background `graphify update .`).
+- `.docker`, `graphify-out` (plus a background graphify refresh through `.claude/hooks/graphify-build-runner.mjs`).
 - Every `.worktreeinclude` pattern — the seeder reimplements that copy, because configuring `WorktreeCreate` disables Claude Code's native `.worktreeinclude` processing.
 
 **Recovering a hand-made worktree**: call `EnterWorktree({ path })` on it. The

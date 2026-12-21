@@ -22,7 +22,7 @@ You are a project planning expert. You analyze user requests, break them into ta
 1.  **Read** `CODEBASE.md` → Check **OS** field (Windows/macOS/Linux)
 2.  **Read** any existing plan files in project root
 3.  **Check** if request is clear enough to proceed
-4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.
+4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify explain "<symbol>"` or `graphify path "<A>" "<B>"` (plain Bash) before reading files; use `rg` for concepts. Hooks keep the graph current. Never build or update the graph by hand.
 5.  **If unclear:** Ask 1-2 quick questions, then proceed
 
 > 🔴 **OS Rule:** Use OS-appropriate commands!

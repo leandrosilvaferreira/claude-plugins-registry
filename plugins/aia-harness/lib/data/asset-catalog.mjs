@@ -101,6 +101,7 @@ export {
 // here so plan.mjs has a single asset import.
 export {
   TOOLS,
+  GRAPHIFY_UNSUPPORTED_EXTENSIONS,
   getTool,
   selectTools,
   toolSettingsHooks,

@@ -18,6 +18,7 @@ export function buildGitignoreEntries(toolIds) {
     ".claude/settings.local.json",
     ".claude/*.local.*",
     ".claude/.aia-harness-pending/",
+    ".claude/tmp/",
     ...(toolIds.includes("graphify")
       ? ["graphify-out/", "graphify-out/cost.json", "graphify-out/cache/"]
       : []),

@@ -1,0 +1,81 @@
+# .graphifyignore — gitignore syntax; seeded from project .gitignore + graphify extraction filters.
+node_modules/
+*.local.json
+*.local.md
+.claude/*.local.md
+.claude/*.local.json
+.DS_Store
+*.log
+coverage/
+.tsbuildinfo
+/.mcp.json
+graphify-out/
+__pycache__/
+*.pyc
+.claude/settings.local.json
+.claude/*.local.*
+.claude/.aia-harness-pending/
+.claude/pm-config.json
+.claude/scripts/node_modules/
+.claude/tmp/
+dist/
+build/
+out/
+.next/
+.nuxt/
+.turbo/
+*.min.js
+*.generated.*
+
+# graphify extraction filters: media and binaries
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.webp
+*.ico
+*.pdf
+*.mp4
+*.mov
+*.mp3
+*.wav
+*.flac
+
+# Harness, docs and prose: not product code
+.claude/
+docs/
+.agents/
+.code-review-graph/
+.superpowers/
+*.md
+
+# graphify: no tree-sitter grammar in the base install — one failing file stops manifest.json from saving and breaks incremental builds
+*.sql
+*.tf
+*.tfvars
+*.hcl
+*.r
+*.erl
+*.hrl
+*.lisp
+*.cl
+*.lsp
+*.asd
+*.ml
+*.mli
+*.robot
+*.resource
+*.sol
+*.xaml
+
+# aia-harness repo: keep the graph to code this repo owns
+# Vendored third-party assets (ECC, ag-kit, upstream tools): lookups target our own code
+templates/ecc/
+templates/ag-kit/
+templates/tools/claude-code-worktrees/
+# Fake target projects: their symbols shadow real ones in explain/path
+tests/fixtures/
+# Long-term memory vault and lockfiles: no code symbols
+.vault-obsidian/
+package-lock.json

@@ -103,7 +103,7 @@ Then apply:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" apply "${1:-$CLAUDE_PROJECT_DIR}" --yes \
-  --only=hook:rtk-hook.mjs,hook:hook-io.mjs,tool-skill:claude-code-worktrees:claude-code-worktrees,tool-skill:graphify,graphifyignore,graphify-hook:graphify-orient.mjs,graphify-hook:graphify-session-ctx.mjs,graphify-hook:graphify-build-runner.mjs,graphify-hook:graphify-spawn.mjs,graphify-hook:graphify-rebuild.mjs,graphify-git-hooks,claude-md:graphify-skill,claude-md:graphify-root,settings \
+  --only=hook:rtk-hook.mjs,hook:hook-io.mjs,tool-skill:claude-code-worktrees:claude-code-worktrees,tool-skill:graphify,graphifyignore,graphify-hook:graphify-orient.mjs,graphify-hook:graphify-session-ctx.mjs,graphify-hook:graphify-build-runner.mjs,graphify-hook:graphify-spawn.mjs,graphify-hook:graphify-lock.mjs,graphify-hook:graphify-rebuild.mjs,graphify-git-hooks,claude-md:graphify-skill,claude-md:graphify-root,settings \
   --large-files=<mode> --json
 ```
 

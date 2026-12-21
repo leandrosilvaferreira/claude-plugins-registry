@@ -8,6 +8,10 @@
 
 /** @typedef {import('../profile.mjs').DepEntry} DepEntry */
 
+import { GRAPHIFY_MIN_VERSION } from "./tools-catalog.mjs";
+
+const GRAPHIFY_INSTALL_HINT = `uv tool install "graphifyy>=${GRAPHIFY_MIN_VERSION}"  OU  pip install "graphifyy>=${GRAPHIFY_MIN_VERSION}"`;
+
 /** Always required — the engine itself needs Node. @type {DepEntry[]} */
 export const ENGINE_DEPS = [{ name: "node", level: "required" }];
 
@@ -126,9 +130,9 @@ export const INSTALL_HINTS = {
     linux: "https://dotnet.microsoft.com/download",
   },
   graphify: {
-    win32: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
-    darwin: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
-    linux: 'uv tool install "graphifyy>=0.9.101"  OU  pip install "graphifyy>=0.9.101"',
+    win32: GRAPHIFY_INSTALL_HINT,
+    darwin: GRAPHIFY_INSTALL_HINT,
+    linux: GRAPHIFY_INSTALL_HINT,
   },
   gh: {
     win32: "winget install --id GitHub.cli",

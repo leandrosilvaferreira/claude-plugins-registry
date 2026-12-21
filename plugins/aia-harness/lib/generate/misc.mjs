@@ -6,6 +6,7 @@
  */
 import { commandsBlock } from "./claude-md.mjs";
 import { marketplaceRepo } from "../data/plugins-catalog.mjs";
+import { GRAPHIFY_UNSUPPORTED_EXTENSIONS } from "../data/tools-catalog.mjs";
 
 /** @typedef {import('../profile.mjs').ProjectProfile} ProjectProfile */
 
@@ -189,8 +190,10 @@ export function renderGraphifyRootClaudeMdSection() {
       "",
       "Rules:",
       "",
-      '- To locate code or trace a flow, run `graphify query "<question>"`, `graphify explain "<concept>"` or `graphify path "<A>" "<B>"` first — before rg/grep/find or reading files — via plain Bash, not ctx_execute. Output TRUNCATED: pass `--budget <n>` or narrow the question. Skip the graph when the exact path is known.',
-      "- Never run `graphify update .`, `graphify .`, `graphify install` or `graphify extract`. Git hooks rebuild the graph after commit, checkout, merge and rewrite.",
+      '- To find a definition and its callers, run `graphify explain "<symbol>"` (use `path::symbol` when the name is ambiguous). Between two known symbols, run `graphify path "<A>" "<B>"`. Use plain Bash, not ctx_execute.',
+      "- For a concept or a text, use `rg`. Avoid `graphify query` for natural-language questions: the output is noisy and gets truncated.",
+      "- In a worktree the graph is this worktree's own copy, and it refreshes itself in the background. Git hooks refresh the main checkout.",
+      "- Never run `graphify extract`, `graphify update`, `graphify install` or `graphify .` by hand.",
       "- A hook injects this rule in every session and subagent. Fan out code investigation to specialist subagents (`model: haiku`) in parallel, never one at a time.",
       "- If context-mode is installed, its `ctx_*` tools are only for large output. Keep graphify, git and rtk on plain Bash.",
     ].join("\n") + "\n"
@@ -277,7 +280,15 @@ export function renderGraphifyignore(profile, gitignoreLines = []) {
     default:
       break;
   }
-  sections.push(...stackBase, ...stackExtra, "", GRAPHIFY_MEDIA_BLOCK);
+  sections.push(
+    ...stackBase,
+    ...stackExtra,
+    "",
+    GRAPHIFY_MEDIA_BLOCK,
+    "",
+    "# graphify: no tree-sitter grammar in the base install — one failing file stops manifest.json from saving and breaks incremental builds",
+    ...GRAPHIFY_UNSUPPORTED_EXTENSIONS.map((ext) => `*${ext}`),
+  );
 
   return sections.join("\n") + "\n";
 }

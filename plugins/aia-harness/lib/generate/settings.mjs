@@ -49,7 +49,9 @@ function ghMarketplace(repo) {
 /**
  * @param {ProjectProfile} profile
  * @param {Record<string, any[]>} [extraHooks]  Additional hook entries to merge by event (e.g. tool hooks).
- * @param {{ strict?: boolean, largeFiles?: "block"|"advisory" }} [opts]
+ * @param {{ strict?: boolean, largeFiles?: "block"|"advisory", graphify?: boolean }} [opts]
+ *   `graphify` adds the graphify build env (`GRAPHIFY_NO_BACKUP`, `GRAPHIFY_VIZ_NODE_LIMIT`)
+ *   when the plan includes the graphify tool.
  *   `largeFiles` selects the large-file guard wiring: `block` (Stop, refactor
  *   before finishing) or `advisory` (PostToolUse, suggest + confirm). Defaults
  *   to `advisory` — the legacy-safe choice when a caller doesn't decide.
@@ -271,6 +273,8 @@ export function renderSettings(profile, extraHooks = {}, opts = {}) {
       // root after every command, fixing the drift at its source. Value must
       // stay the string "1" — the official schema's enum is ["0","1"].
       CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1",
+      // graphify builds: skip the graph backup copy and the HTML viz node cap.
+      ...(opts.graphify ? { GRAPHIFY_NO_BACKUP: "1", GRAPHIFY_VIZ_NODE_LIMIT: "0" } : {}),
       // CONTEXT_MODE_BASH_NUDGE_MIN_COMMAND_BYTES is deliberately NOT set here:
       // this file is committed and must not depend on the machine that ran the
       // scan. `graphify-check` advises it for developers who run context-mode.

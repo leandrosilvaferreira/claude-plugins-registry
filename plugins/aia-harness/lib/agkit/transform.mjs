@@ -67,7 +67,7 @@ export function withAgentAvailabilityNote(body) {
  * CLI to build a local code map. This harness vendors graphify instead and
  * never installs code-review-graph, so shipping this block verbatim would
  * instruct an agent to install a tool the harness deliberately excludes.
- * Swapped for one graphify query line (no install, build or update commands).
+ * Swapped for one graphify explain/path line (no install, build or update commands).
  *
  * Implemented as literal string swaps (not a regex) because the two
  * upstream blocks have genuinely different prose (different header text,
@@ -83,7 +83,7 @@ const CODE_REVIEW_GRAPH_SETUP_SWAPS = [
       "    - **Step 2:** If installed but the index is missing, ask the user before running `code-review-graph build` (it scans the whole project).",
       '    - **Step 3:** If not installed and project is > 200 files: **ASK the user** "Would you like me to run `pip install code-review-graph` to build a local map and cut token usage for this project?"',
     ].join("\n"),
-    to: "2. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.",
+    to: '2. **Code graph:** If `graphify-out/graph.json` exists, run `graphify explain "<symbol>"` or `graphify path "<A>" "<B>"` (plain Bash) before reading files; use `rg` for concepts. Hooks keep the graph current. Never build or update the graph by hand.',
   },
   {
     from: [
@@ -92,7 +92,7 @@ const CODE_REVIEW_GRAPH_SETUP_SWAPS = [
       "    - **Step 2:** If the exit code is 0 (INSTALLED): ask the user before running `code-review-graph build` (it scans the whole project).",
       '    - **Step 3:** If exit code is non-zero (NOT INSTALLED) and project is > 200 files: **ASK the user** "Would you like me to run `pip install code-review-graph` to build a local map and cut token usage for this project?"',
     ].join("\n"),
-    to: "4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify query` (plain Bash) before reading files. Never build or update the graph; commit hooks rebuild it.",
+    to: '4. **Code graph:** If `graphify-out/graph.json` exists, run `graphify explain "<symbol>"` or `graphify path "<A>" "<B>"` (plain Bash) before reading files; use `rg` for concepts. Hooks keep the graph current. Never build or update the graph by hand.',
   },
 ];
 

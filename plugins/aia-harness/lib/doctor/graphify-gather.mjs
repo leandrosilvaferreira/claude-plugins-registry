@@ -18,6 +18,7 @@ const HOOK_SCRIPTS = [
   "graphify-orient.mjs",
   "graphify-session-ctx.mjs",
   "graphify-spawn.mjs",
+  "graphify-lock.mjs",
   "graphify-build-runner.mjs",
   "graphify-rebuild.mjs",
 ];
@@ -114,8 +115,25 @@ export function runGraphifyCheck(dir, opts = {}) {
     }
   }
 
+  /** @type {string[] | undefined} */
+  let trackedFiles;
+  if (applicable && isGit) {
+    const r = spawnSync("git", ["ls-files", "-z"], {
+      cwd: dir,
+      encoding: "utf8",
+      windowsHide: true,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (r.status === 0) trackedFiles = r.stdout.split("\0").filter(Boolean);
+  }
+
   return buildGraphifyReport({
     applicable,
+    trackedFiles,
+    graphifyIgnore: readOrNull(path.join(dir, ".graphifyignore")),
+    projectEnv: applicable
+      ? (readJsonOrNull(path.join(claude, "settings.json"))?.env ?? null)
+      : undefined,
     binaryVersion:
       opts.binaryVersion !== undefined
         ? opts.binaryVersion

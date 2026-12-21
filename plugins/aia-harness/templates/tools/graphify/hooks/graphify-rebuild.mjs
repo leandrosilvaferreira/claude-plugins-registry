@@ -5,22 +5,28 @@
  * Invoked by the project's git hook manager (lefthook, Husky, pre-commit,
  * simple-git-hooks or a plain git hook) as:
  *   node .claude/hooks/graphify-rebuild.mjs <hook-name> [git hook args...]
- * Runs `graphify extract . --code-only --allow-dedup-shrink` detached so git
- * never waits. Always exits 0 (fail-open). Not a Claude Code hook: it reads no
+ * Starts the build through graphify-spawn `startBuild` (pid lock, give-up after
+ * repeated failures on one HEAD), detached so git never waits. Always exits 0 (fail-open). Not a Claude Code hook: it reads no
  * stdin and prints nothing to stdout.
  *
  * Skips: rebase/merge/cherry-pick in progress, linked worktrees,
  * GRAPHIFY_SKIP_HOOK=1, no graph yet, post-checkout that is not a branch
  * switch, and commits that touch only graphify-out/.
  *
- * Test seam: GRAPHIFY_REBUILD_DRY_RUN=1 logs the command instead of spawning.
+ * Test seam: GRAPHIFY_REBUILD_DRY_RUN=1 reports what would happen (including lock and give-up skips) without spawning.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { graphifyEnv } from "./graphify-spawn.mjs";
+import {
+  claimBuildLock,
+  isBuildFailureFresh,
+  readHead,
+  releaseBuildLock,
+  startBuild,
+} from "./graphify-spawn.mjs";
 
 const EXTRACT_ARGS = ["extract", ".", "--code-only", "--allow-dedup-shrink"];
 
@@ -117,27 +123,20 @@ export function run(argv, cwd, env) {
     log(`${hook}: skip (${reason})`);
     return;
   }
+  const runner = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "graphify-build-runner.mjs",
+  );
   if (env.GRAPHIFY_REBUILD_DRY_RUN === "1") {
-    log(`${hook}: dry-run graphify ${EXTRACT_ARGS.join(" ")}`);
-    return;
+    // Same gates as startBuild, without spawning: a lock claimed here is released at once.
+    if (isBuildFailureFresh(cwd, readHead(cwd)))
+      return log(`${hook}: dry-run skip (failed-recently)`);
+    if (!claimBuildLock(cwd)) return log(`${hook}: dry-run skip (locked)`);
+    releaseBuildLock(cwd);
+    return log(`${hook}: dry-run graphify ${EXTRACT_ARGS.join(" ")}`);
   }
-  /** @type {number | "ignore"} */
-  let fd = "ignore";
-  try {
-    fd = fs.openSync(path.join(os.homedir(), ".cache", "graphify-rebuild.log"), "a");
-  } catch {
-    // keep stdio ignored
-  }
-  log(`${hook}: run graphify ${EXTRACT_ARGS.join(" ")}`);
-  const child = spawn("graphify", EXTRACT_ARGS, {
-    cwd,
-    detached: true,
-    stdio: ["ignore", fd, fd],
-    windowsHide: true,
-    env: graphifyEnv(env),
-  });
-  child.on("error", () => {});
-  child.unref();
+  const { why } = startBuild(cwd, runner);
+  log(`${hook}: build ${why}`);
 }
 
 if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
