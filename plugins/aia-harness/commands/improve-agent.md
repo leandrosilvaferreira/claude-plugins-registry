@@ -1,0 +1,56 @@
+---
+description: Improve one subagent in .claude/agents from evidence — rank the most-dispatched agents, analyze the chosen one in five parallel read-only lanes, write a checklist plan, and implement it only after you approve.
+argument-hint: "[path] [agent-name]"
+allowed-tools:
+  - Bash
+  - Read
+  - Grep
+  - Glob
+  - Edit
+  - Write
+  - AskUserQuestion
+  - Skill
+  - Agent
+  - ToolSearch
+  - EnterWorktree
+  - ExitWorktree
+---
+
+# Improve a project subagent
+
+Target directory: the first argument if it is an existing directory, else `$CLAUDE_PROJECT_DIR`. An argument that is not a directory is the agent name; pass it to the skill unchanged.
+
+<!-- aia-harness:target-dir-resolution -->
+Resolve this **once**, at the
+start of this command, into a concrete literal absolute path. `$CLAUDE_PROJECT_DIR` is documented
+as available "when hooks are executed" but is not guaranteed inside the general-purpose Bash tool
+used to run these instructions — it can silently expand empty there, and the CLI then falls back
+to the shell's *current* working directory, which is wrong if the agent has since `cd`'d elsewhere
+(e.g. into the scratchpad for intermediate file work). Reuse that one resolved literal path in
+every subsequent invocation below, never re-expand a bare `$CLAUDE_PROJECT_DIR` in a later,
+separately-issued Bash call, since each Bash tool call is a fresh shell (only cwd persists, not
+exported variables) and an earlier `cd` silently redirects any later bare-env-var fallback to the
+wrong place.
+
+<!-- aia-harness:version-check -->
+## Before anything else — plugin version check
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/bin/harness.mjs" version-check --json
+```
+
+Read `status` from the JSON:
+
+- `"stale"` — report `running` → `latest`, then `AskUserQuestion`: **Update now** (run the
+  returned `updateCommand`, then stop and tell the user to run `/reload-plugins` or start a new
+  session and re-issue this command — a running plugin copy cannot hot-swap itself) or
+  **Continue on the current version** (go straight to the next step).
+- `"current"` or `"unknown"` — say nothing, continue.
+
+This check never blocks: it exits 0 even when it cannot reach the registry, and `"unknown"`
+means the answer is unavailable, not that something is wrong.
+<!-- /aia-harness:version-check -->
+
+## Run the workflow
+
+Invoke the `improve-agent-workflow` skill: use the `Skill` tool with `skill: "aia-harness:improve-agent-workflow"` and `args:` the resolved path, then the agent name if the user gave one.

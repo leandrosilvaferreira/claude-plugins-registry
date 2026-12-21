@@ -51,6 +51,7 @@ means the answer is unavailable, not that something is wrong.
 | Add **long-term memory** / a knowledge vault to this project | `/aia-harness:add-obsidian` |
 | Generate or refresh **rich intermediate CLAUDE.md** files for strategic subdirectories | `/aia-harness:revise-claude-md` |
 | **Sync agent routing** — audit `.claude/agents` frontmatter descriptions and fix stale/missing CLAUDE.md mentions | `/aia-harness:revise-agent-routing` |
+| **Improve one subagent** — rank the most-dispatched agents, analyze one from its real runs and the project, apply an approved checklist plan | `/aia-harness:improve-agent` |
 | **Check consistency** — every skill/agent/rule/script/CLAUDE.md cross-reference resolves, and each artifact still fits the real stack | `/aia-harness:check-consistency` |
 | **Adapt prompts to newer Claude models** — find instructions written for older models (shouting emphasis, step-by-step scripts, stale examples) and review a proposed diff | `/aia-harness:audit-prompts` |
 | See this help | `/aia-harness:help` |
@@ -205,6 +206,21 @@ agent-description pipeline.
 **Writes files?** Only approved fixes, via `Edit` — agent frontmatter `description:` lines and
 CLAUDE.md `## Workflow & Agents` rows/sections.
 **Parameters:** `path` (optional).
+
+### `/aia-harness:improve-agent [path] [agent-name]`
+
+**What it does:** ranks the project subagents in `.claude/agents/` by dispatches in recent
+sessions, lets you pick one, then analyzes it in five parallel read-only lanes: its real runs,
+the project harness and gate map, the real architecture, current Anthropic subagent guidance,
+and the business rules of its domain. It writes a checklist plan (one check per task) to
+`.claude/tmp/agent-improve/<name>/plan.md`, implements it only after you say so (in a worktree
+when the project uses git), and has an independent verifier check every task. Works on any
+project, with or without an aia-harness setup.
+**When to use:** an agent keeps making the same mistake, its prompt looks stale, or you want to
+know which agents are used most.
+**Writes files?** Only the plan file before approval; after "implement", the agent file and the
+tasks the plan lists. Never commits or pushes.
+**Parameters:** `path` (optional), `agent-name` (optional; skips the ranking).
 
 ### `/aia-harness:check-consistency [path]`
 
