@@ -46,7 +46,7 @@ export async function registerBarCommand($) {
 
 // shortcut: module-level state assumes ONE module instance per Claude Code process; if that
 // stops holding, key it by `$.session.id()`.
-/** @type {Map<string, { mtime: number, enabled: boolean, pmFiles: string[] }>} */
+/** @type {Map<string, { mtime: string, enabled: boolean, pmFiles: string[] }>} */
 const markers = new Map();
 
 /**
@@ -63,18 +63,24 @@ export async function drawing($) {
 }
 
 /**
- * Marker result per project root, valid while settings.json keeps its mtime.
+ * Marker result per project root, valid while settings.json and settings.local.json keep their mtimes.
  * @param {any} $ @param {string} root
  */
 export async function marker($, root) {
   const file = `${root}/.claude/settings.json`;
-  const mtime = await $.fs.stat(file).then(
-    (/** @type {any} */ st) => st.mtimeMs,
-    () => -1,
-  );
+  const localFile = `${root}/.claude/settings.local.json`;
+  const mtimeOf = (/** @type {string} */ f) =>
+    $.fs.stat(f).then(
+      (/** @type {any} */ st) => st.mtimeMs,
+      () => -1,
+    );
+  const mtime = `${await mtimeOf(file)}:${await mtimeOf(localFile)}`;
   const hit = markers.get(root);
   if (hit && hit.mtime === mtime) return hit;
-  const enabled = mtime >= 0 && isBandEnabled(await $.fs.read(file).catch(() => undefined));
+  const enabled = isBandEnabled(
+    await $.fs.read(file).catch(() => undefined),
+    await $.fs.read(localFile).catch(() => undefined),
+  );
   const entries = enabled ? await $.fs.list(`${root}/.claude/commands/pm`).catch(() => []) : [];
   const value = {
     mtime,
