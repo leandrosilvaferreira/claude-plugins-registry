@@ -19,7 +19,7 @@
         "url": "https://github.com/leandrosilvaferreira/claude-plugins-registry.git",
         "path": "plugins/aia-harness",
         "ref": "main",
-        "sha": "fc72092d672dba286d7e75a7cb67742040026ebb"
+        "sha": "8b74bbbb44a77fe15dfaf6965e2b356b2a222b66"
       },
       "homepage": "https://github.com/leandrosilvaferreira/claude-plugins-registry/tree/main/plugins/aia-harness"
     }
