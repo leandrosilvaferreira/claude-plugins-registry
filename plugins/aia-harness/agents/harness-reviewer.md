@@ -17,9 +17,8 @@ generator made mistakes.
 - `settings.json` `"model": "opusplan"` is a deliberate, valid Claude Code alias
   (Opus for planning, Sonnet for execution). Never report it and never suggest a
   concrete model id (`claude-opus-*`, `claude-sonnet-*`) — that is a regression.
-- `settings.json` `modelSettings` `maxEffortLevel` caps (Sonnet and Haiku at
-  `high`) are intentional: they hold the cheap tiers below `max`, and Opus stays
-  uncapped. Leave them.
+- The harness forces no effort: never suggest adding `modelSettings`,
+  `effortLevel` or a `maxEffortLevel` cap.
 - `settings.json` `env.ANTHROPIC_DEFAULT_OPUS_MODEL` / `env.ANTHROPIC_DEFAULT_SONNET_MODEL` /
   `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` are intentional: they pin the concrete models
   behind the `opus`/`sonnet`/`haiku` aliases (and so behind `opusplan`). They are the
@@ -43,7 +42,7 @@ Check every written artifact:
 - **Effort overrides:** report `settings.json` `env.CLAUDE_CODE_EFFORT_LEVEL` when
   present (warning): it overrides the `effort:` frontmatter of every agent and
   skill. Report `env.CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING` when present (nit): it
-  has no effect on Opus 5.5, Sonnet 5.5 or Haiku 5.5.
+  has no effect on Opus 5.6, Sonnet 5.6 or Haiku 5.5.
 - **CLAUDE.md:** root file is concise (well under ~200 lines), critical rules
   first, no contradictions with nested files.
 - **Commands:** the canonical commands in CLAUDE.md/rules actually exist in the

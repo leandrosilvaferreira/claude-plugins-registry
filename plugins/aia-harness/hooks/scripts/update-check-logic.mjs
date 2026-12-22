@@ -4,6 +4,8 @@
  * directly without spawning a subprocess.
  */
 
+export const PLUGIN_NAME = "aia-harness";
+
 /**
  * Whether an update check is due, given when it last ran.
  * @param {string|undefined|null} lastCheckedAt  ISO 8601 timestamp, or nullish if never checked

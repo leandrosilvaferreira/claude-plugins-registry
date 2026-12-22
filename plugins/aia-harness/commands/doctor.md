@@ -187,7 +187,8 @@ calling out `env.ANTHROPIC_DEFAULT_OPUS_MODEL`, `env.ANTHROPIC_DEFAULT_SONNET_MO
 first-party model ids, which fail with an unknown-model error on Bedrock, Vertex, Foundry and
 LLM gateways that need their own — a machine on one
 overrides them with `env` in `.claude/settings.local.json`, which takes precedence over
-`.claude/settings.json`. If the user declines the extras, skip the merge and `Edit` only the
+`.claude/settings.json`. The Opus and Sonnet pins also need Claude Code 2.1.354 or later: check
+`claude --version` and say so when it is older. If the user declines the extras, skip the merge and `Edit` only the
 fix's own entry into `.claude/settings.json` (copy it from that `content`), as **Hook
 placeholder hygiene** does. **Record the declined keys for the rest of this audit:** a later
 check that re-applies `settings` does not re-ask about them — once its own fix is approved it
@@ -541,7 +542,7 @@ point them at `/aia-harness:patch` — it runs this same merge-and-adjudicate fl
      `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING`. aia-harness 0.22 and
      older wrote both. Explain why each is stale: `CLAUDE_CODE_EFFORT_LEVEL` overrides the
      `effort:` frontmatter of every agent and skill, so no agent keeps its own effort level;
-     `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING` has no effect on Opus 5.5, Sonnet 5.5 or Haiku 5.5.
+     `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING` has no effect on Opus 5.6, Sonnet 5.6 or Haiku 5.5.
      For each key that is present, show the diff that removes it (the `env` line as a `-` line).
      Then ask which keys to remove with `AskUserQuestion` (one option per key; allow several).
      Remove only the approved keys with `Edit` directly on `.claude/settings.json`, and leave

@@ -263,10 +263,12 @@ a harness scaffolds fine without GitHub access:
 6. **Review.** Launch the `harness-reviewer` agent to audit the written files for
    secrets, fail-open hooks, and over-broad permissions. Apply its fixes — but
    **never change `settings.json` `model` (`opusplan` is intentional: Opus plan /
-   Sonnet exec), the `modelSettings` effort caps, nor the
+   Sonnet exec), nor the
    `env.ANTHROPIC_DEFAULT_OPUS_MODEL` / `env.ANTHROPIC_DEFAULT_SONNET_MODEL` /
    `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` pins**.
-   If a finding proposes a concrete model id, discard it.
+   If a finding proposes a concrete model id or an effort cap, discard it.
+   The Opus and Sonnet pins need Claude Code 2.1.354 or later: run `claude --version`, and if it is
+   older, tell the user to update it or to override the pins in `.claude/settings.local.json`.
 
 7. **Wrap up + install dependencies — ask, then run; never leave it as a file to
    remember.** Drive each install **interactively** with `AskUserQuestion`. Do not

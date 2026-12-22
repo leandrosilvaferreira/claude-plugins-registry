@@ -1,6 +1,6 @@
 {
   "name": "aia-harness",
-  "version": "0.28.2",
+  "version": "0.28.3",
   "description": "Scan a project and scaffold a complete Claude Code harness: hooks, skills, agents, rules, settings, strategic MCPs, worktree config and per-domain CLAUDE.md. Diagnose, approve, apply.",
   "author": {
     "name": "Leandro Silva Ferreira",
@@ -32,7 +32,8 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/check-plugin-update.mjs",
               "${CLAUDE_PLUGIN_DATA}/update-check.json"
             ],
-            "timeout": 45
+            "timeout": 45,
+            "async": true
           }
         ]
       }
